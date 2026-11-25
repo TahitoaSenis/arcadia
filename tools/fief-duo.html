@@ -14,25 +14,26 @@
 <body>
 <!-- Petit Hub de poche pour tester Fief Maudit à deux (ou trois) dans une même page, sans relais :
      il donne à chaque jeu son identité (hôte / invité) et fait passer leurs messages comme le ferait le salon.
-     Adresse : tools/fief-duo.html?n=2 (nombre de joueurs) ; &q=… est ajouté à l'adresse de chaque jeu (ex. &q=debug%26manual).
+     Adresse : tools/fief-duo.html?n=2 (nombre de joueurs), &game=casino pour un autre jeu ; &q=… est ajouté à l'adresse de chaque jeu (ex. &q=debug%26manual).
      window.duo.dropHost() fait partir l'hôte : le joueur suivant devient hôte, comme dans le vrai salon. -->
 <header><b>Fief Maudit · banc d'essai</b><button id="drop">Faire partir l'hôte</button><span id="log"></span></header>
 <main id="grid"></main>
 <script>
 const QS = new URLSearchParams(location.search);
 const N = Math.max(2, Math.min(4, +(QS.get('n') || 2)));
+const GAME = (QS.get('game') || 'fief').replace(/[^a-z]/g, ''); // ?game=casino : un autre jeu du Hub
 const extra = QS.get('q') ? '&' + QS.get('q') : '';
 const NAMES = ['Amiel', 'Bastien', 'Chloé', 'Dalia'], COLORS = ['#e0a040', '#6aa0e0', '#e06a8a', '#7ac46a'];
 let hostId = 1;
 const players = () => slots.filter((s) => s.alive).map((s) => ({ id: s.id, name: s.name, color: s.color }));
 const slots = Array.from({ length: N }, (_, i) => ({ id: i + 1, name: NAMES[i], color: COLORS[i], alive: true, frame: null, ready: false }));
-const info = (s) => ({ myId: s.id, role: s.id === hostId ? 'host' : 'guest', hostId, players: players(), settings: { bots: +(QS.get('bots') ?? 1) }, game: 'fief', code: 'TEST', ready: Object.fromEntries(slots.filter((o) => o.ready).map((o) => [o.id, 'fief'])) });
+const info = (s) => ({ myId: s.id, role: s.id === hostId ? 'host' : 'guest', hostId, players: players(), settings: { bots: +(QS.get('bots') ?? 1) }, game: GAME, code: 'TEST', ready: Object.fromEntries(slots.filter((o) => o.ready).map((o) => [o.id, GAME])) });
 const stats = { msgs: 0, bytes: 0 };
 for (const s of slots) {
   const box = document.createElement('div');
   box.innerHTML = `<div class="lbl">${s.name} (#${s.id})</div>`;
   const f = document.createElement('iframe');
-  f.src = `../fief/?hub=1${extra}`;
+  f.src = `../${GAME}/?hub=1${extra}`;
   box.appendChild(f); document.getElementById('grid').appendChild(box);
   s.frame = f; s.box = box;
 }

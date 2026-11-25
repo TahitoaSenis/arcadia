@@ -1,0 +1,15 @@
+Modèles d'Arcadia Casino : Poly Haven (https://polyhaven.com), domaine public (CC0 1.0,
+https://creativecommons.org/publicdomain/zero/1.0/) : utilisation libre, même commerciale, sans obligation de citer.
+On les cite quand même, avec plaisir.
+
+Version glTF 1k compactée en .glb par tools/polyhaven-glb.py puis tools/pack-glb.mjs (texture de couleur seule, 512 px) :
+  bar_chair_round_01.glb  https://polyhaven.com/a/bar_chair_round_01   (tabourets du bar)
+  Chandelier_02.glb       https://polyhaven.com/a/Chandelier_02        (lustres de la salle)
+  wine_bottles_01.glb     https://polyhaven.com/a/wine_bottles_01      (bouteilles derrière le bar)
+  dining_chair_02.glb     https://polyhaven.com/a/dining_chair_02      (chaises du restaurant)
+
+Repris des Backrooms (même origine, même licence ; voir backrooms/models/LICENSE.txt), lus sur place :
+  backrooms/models/hotel/ : Chandelier_01, ArmChair_01, sofa_02, potted_plant_02, marble_bust_01, CashRegister_01
+  backrooms/models/mall/ : round_wooden_table_01, calathea_orbifolia_01
+Textures reprises des Backrooms (voir backrooms/tex/LICENSE.txt) : l5_marbre_blanc, l5_marbre_noir (ambientCG, CC0),
+l5_noyer, l5_velours (Poly Haven, CC0).

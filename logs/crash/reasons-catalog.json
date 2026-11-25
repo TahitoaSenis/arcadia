@@ -104,6 +104,18 @@
   },
   "games": [
     {
+      "id": "casino",
+      "title": "Arcadia Casino",
+      "maxPlayers": 6,
+      "engine": "Three.js (WebGL 3D, salle dessinée dans le code)",
+      "crashReasons": [
+        "CRASH_WEBGL_CONTEXT_LOST : perte de contexte WebGL dans la salle du casino"
+      ],
+      "expulsionReasons": [
+        "EXP_HOST_MIGRATION_RESET : changement d'hôte (le classement est rassemblé par le nouvel hôte)"
+      ]
+    },
+    {
       "id": "hub",
       "title": "Arcadia (Salon & Relais)",
       "maxPlayers": 6,

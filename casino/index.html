@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Arcadia Casino</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="casino.css">
+</head>
+<body>
+<div id="stage"></div>
+
+<div id="hud">
+  <div class="wallet"><b id="cap">0,00 €</b><small id="next"></small><small id="wheel" class="wh"></small></div>
+  <div class="tr">
+    <button id="btnGo" title="Aller à un jeu (Tab)" aria-label="Aller à un jeu">🧭</button>
+    <button id="btnBoard" title="Classement (L)" aria-label="Classement">🏆</button>
+    <button id="btnStats" title="Mes comptes (C)" aria-label="Mes comptes">📊</button>
+    <button id="btnSet" title="Réglages" aria-label="Réglages"></button>
+    <button id="btnExit" title="Retour au salon" aria-label="Retour au salon">🚪</button>
+  </div>
+  <div class="cross"></div>
+  <button class="prompt" id="prompt" hidden></button>
+  <div class="toast" id="toast" hidden></div>
+</div>
+
+<div id="game" class="slotbar" hidden></div>
+<div id="panel" class="panel" hidden></div>
+
+<script src="../shared/bridge.js"></script>
+<script src="../shared/volume.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

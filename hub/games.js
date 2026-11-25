@@ -330,6 +330,18 @@ window.HUB_GAMES = [
     ],
     cover: 'backrooms/img/affiche.jpg?v=3', // affiche 960 × 540 : le Level 0 du jeu, grand titre et bandeau caméscope
   },
+  {
+    id: 'casino',
+    title: 'Arcadia Casino',
+    tag: 'Casino 3D, argent fictif',
+    desc: 'Entre dans un grand casino en 3D avec tes 5 € fictifs du jour : machines à sous, roulette sur grand écran avec tout le salon, blackjack, Casino Hold\'em, caisses à ouvrir, grande roue gratuite toutes les 3 h, et un classement du gain net entre potes.',
+    url: 'casino/',
+    minPlayers: 1, maxPlayers: 6,
+    accent: '#ffd34d',
+    icon: '🎰',
+    settings: [],
+    // pas encore d'affiche (casino/img/affiche.jpg) : la carte montre le titre sur la couleur du jeu
+  },
 ];
 
 /* Fiche de présentation de chaque jeu : catégorie, durée d'une partie, commandes et astuces.
@@ -393,5 +405,8 @@ window.HUB_GAME_INFO = {
   mollo: { genre: 'party', time: '5–10 min',
     keys: [['ZQSD', 'Marcher'], ['Espace', 'Sauter · se hisser · soulever'], ['F / clic gauche', 'Frapper · maintiens : gros coup'], ['Maj / C', 'Se protéger'], ['E / clic droit', 'Saisir (maintenu) · lâcher : jeter · ramasser ou lancer un objet'], ['Échap', 'Menu'], ['🎮 Manette', 'A : sauter · X / RT : frapper · B / LT : saisir · Y, LB, RB : se protéger']],
     tips: ['La garde arrête les poings, le gros coup la brise, la saisie passe à travers.', 'Attrape celui qui arme un gros coup : son coup part en fumée.', 'Trois poings d\'affilée éjectent.', 'La barre sous un nom vire au rouge : il est assez sonné pour être soulevé. Saisis-le, saute, lâche au bord.', 'En tenant quelqu\'un, F donne un coup de tête.', 'En tombant, garde E : tes mains attrapent le rebord.', 'Accroché, maintiens Espace pour te hisser. Tes bras lâchent au bout de 7 secondes.', 'En pleine course, saute et frappe : coup de pied sauté.', 'Marteler réveille plus vite.', 'Un pétard ramassé s\'allume aussitôt : lance-le vite.', 'Avec le parapluie, on plane au-dessus du vide.', 'Quand l\'alarme sonne à l\'incinérateur, quitte les trappes.'] },
+  casino: { genre: 'party', time: '5–20 min',
+    keys: [['ZQSD + souris', 'Marcher, regarder (clic dans la salle)'], ['E / clic', 'S\'asseoir à une machine, une table, la roulette ou les caisses'], ['Blackjack', 'Espace tirer · Entrée rester · D doubler · S séparer'], ['Hold\'em', 'Espace suivre · F se coucher'], ['Espace', 'Lancer les rouleaux'], ['← →', 'Changer la mise'], ['Tab', 'Aller directement à un jeu'], ['L · C', 'Classement · mes comptes'], ['Échap', 'Se lever']],
+    tips: ["5 € fictifs tombent chaque jour à minuit, et la grande roue t'offre de 3 à 20 € toutes les 3 h.", "Le gain net compare ton solde à tout ce que tu as reçu : c'est lui qui classe les meilleurs.", 'Chaque machine affiche son taux de retour : sur la durée, la maison garde un peu de chaque mise.', "Le ⭐ remplace n'importe quel symbole."] },
 };
 window.HUB_GENRES = [['all', 'Tous'], ['course', 'Course'], ['action', 'Action'], ['strategie', 'Stratégie'], ['party', 'Party'], ['sport', 'Sport'], ['plateau', 'Plateau'], ['aventure', 'Aventure']];

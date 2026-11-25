@@ -1,5 +1,22 @@
 # Journal des versions — Arcadia
 
+## 5.163 — 25 novembre 2026
+- **Arcadia Casino** — Un nouveau jeu : un grand casino en 3D où l'on se promène entre les machines et les tables, avec de l'argent fictif.
+  - On entre par un hall de marbre, tapis rouge et cordons de velours. Dans la salle : les machines à sous, un bar et son restaurant, et deux arènes où des rangées de fauteuils font face à un écran géant (roulette d'un côté, cartes de l'autre).
+  - 5 € offerts chaque jour à minuit, qui s'ajoutent à ton solde. À sec, tu attends le lendemain en te promenant dans la salle.
+  - La grande roue, au milieu de la salle : gratuite toutes les 3 h, de 3 € (le plus souvent) à 20 € (le plus rare). Chaque case a la même chance de tomber.
+  - Les machines à sous Fruit Royal : 5 rouleaux sur 3 rangées. Tu choisis combien de lignes tu joues (10, 20, 30 ou 50) et ta mise par ligne (de 0,01 € à 0,10 €). Une ligne gagne avec 3, 4 ou 5 symboles pareils depuis la gauche, et le joker ⭐ remplace tout. Le taux de retour est affiché sur la borne.
+  - Les rouleaux tournent sur l'écran de la borne elle-même : assis devant, tu vois tes lignes gagnantes s'y dessiner. Les autres joueurs du salon voient tes lancers en direct, et ton nom au-dessus de la machine : une machine occupée est réservée à celui qui y est assis.
+  - Le tableau du classement, au mur et dans le menu : capital, total misé, gain net et rentabilité de chaque joueur du salon.
+  - Mes comptes : solde, bonus reçus, mises, plus gros gains et dernières opérations.
+  - La roulette européenne, dans son arène : assieds-toi dans les gradins face au grand écran, et mise sur le tapis (plein, cheval, transversale, carré, sixain, douzaines, colonnes, rouge ou noir, pair ou impair, manque ou passe) pendant les 20 secondes des « faites vos jeux ».
+    - Tout le salon joue la même manche : sur le grand écran, le cylindre tourne, la bille ralentit et tombe dans sa case, avec les derniers numéros et les mises de chacun.
+    - « Rejouer » remet tes mises de la manche d'avant ; au clavier : R ou N pour rouge ou noir, des chiffres puis Entrée pour un plein.
+  - Le blackjack : assis à la table, tu vois les cartes sortir du sabot et se poser sur le tapis vert. La banque reste sur 17, le blackjack paie 3 pour 2, et tu peux doubler, séparer une paire ou prendre l'assurance quand la banque montre un as.
+  - Le Casino Hold'em contre la banque : ante, 2 cartes pour toi, 2 cachées pour la banque et le flop, puis tu suis (2 × l'ante) ou tu te couches. La banque doit avoir une paire de 4 pour se qualifier ; une quinte flush royale paie l'ante 100 pour 1.
+  - Les caisses : la Débutant à 0,50 €, la Risquée à 2 € et la High-Roller à 10 €. Le carrousel défile et ralentit jusqu'à ton lot, du bleu (commun) à l'or (mythique). Chaque caisse affiche la chance de chaque lot. Un lot légendaire ou mythique est annoncé à tout le salon.
+  - Une table ou une machine est réservée à celui qui y est assis, et les autres voient ses cartes arriver sur le tapis.
+
 ## 5.162 — 25 novembre 2026
 - **The Backrooms** — Un nouveau niveau : le Level 7, Thalassophobia, au bout du toboggan bleu des Poolrooms.
   - Une mer sans fin dans la brume du soir, avec sa houle, ses reflets, l'éclat du jour qui baisse et un peu d'écume sur les crêtes. Des maisons à moitié englouties en sortent : le rez-de-chaussée sous l'eau, l'étage et le toit au-dessus. Aucune ne se ressemble : grises, bleues, rouges, vertes ou blanches, un toit à deux pentes ou à un seul pan, une cheminée, des volets qui pendent, une rambarde ; deux ou trois pièces. D'autres sombrent de travers, et l'épave d'un grand voilier s'est échouée sur un rocher.
