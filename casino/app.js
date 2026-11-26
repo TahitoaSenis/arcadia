@@ -3,7 +3,9 @@
 import * as E from './engine/economy.js';
 import { MACHINES, spin, totalBet, validBet, gridAt, evaluate } from './engine/games/slots.js';
 import { spinWheel } from './engine/games/wheel.js';
-import { randInt } from './engine/rng.js';
+import { randInt, seeded } from './engine/rng.js';
+import * as MI from './engine/games/mine.js';
+import { mountMine } from './view/mine-ui.js';
 import { createCasino } from './view/casino3d.js';
 import { mountSlots } from './view/slots-ui.js';
 import { mountRoulette } from './view/roulette-ui.js';
@@ -30,6 +32,7 @@ const S = {
   role: 'solo', myId: 0, mode: 'walk', alive: true, sort: 'net',
   wallet: null, disp: 0, ui: null, spotId: null, lastLines: 10, lastCoin: 1,
   kb: (() => { try { return localStorage.getItem(KB_KEY) === '1'; } catch (e) { return false; } })(),
+  bloom: (() => { try { return localStorage.getItem('casino_bloom') !== '0'; } catch (e) { return true; } })(),
   rows: new Map(), board: [], sendT: 0, dirty: true, seats: new Map(),
   keys: new Set(), look: { dx: 0, dy: 0 }, touch: { move: null, look: null }, near: null,
 };
@@ -53,6 +56,7 @@ S.disp = S.wallet.capital;
 let casino = null;
 try { casino = createCasino($('#stage'), { onLost: () => hud.toast('Affichage 3D interrompu : recharge la page', 8), onTick: () => sfx.play('peg') }); }
 catch (e) { console.error(e); hud.toast('Ton navigateur n\'affiche pas la 3D.', 10); }
+casino && casino.setBloom(S.bloom);
 
 const SETTINGS = {
   accent: '#ffd34d',
@@ -60,6 +64,7 @@ const SETTINGS = {
   test: () => { sfx.unlock(); sfx.play('coin'); },
   sections: [{ title: 'Jeu', items: [
     { label: 'Commandes', get: () => (S.kb ? 'kb' : 'mouse'), set: (v) => setKb(v === 'kb'), options: [['mouse', 'Souris'], ['kb', 'Sans souris']] },
+    { label: 'Halo lumineux (plus beau, plus lourd)', get: () => S.bloom, set: (v) => { S.bloom = v; try { localStorage.setItem('casino_bloom', v ? '1' : '0'); } catch (e) { /* non retenu */ } casino && casino.setBloom(v); } },
   ] }, { title: 'Commandes', hidden: () => S.kb, items: [{ keys: [
     ['Marcher', '<kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> ou flèches'],
     ['Courir', '<kbd>Maj</kbd>'],
@@ -149,6 +154,7 @@ function openSlots(s) {
   casino && casino.sit(s.id);
   takeSeat(s.id);
   const root = $('#game'); root.hidden = false;
+  if (s.machine === 'mine') return openMine(s, root);
   const machine = MACHINES[s.machine];
   S.ui = mountSlots(root, {
     machine, title: s.title, sfx, lines: S.lastLines, coin: S.lastCoin,
@@ -175,6 +181,36 @@ function openSlots(s) {
   S.ui.onEnd((res) => {
     S.disp = S.wallet.capital; S.dirty = true;
     if (res.total >= res.bet * 10) hud.toast(`🎉 Gros gain : <b>${E.fmt(res.total)}</b> !`, 4);
+    if (E.isBroke(S.wallet)) setTimeout(() => { if (S.mode === 'slots' && !S.ui.busy) showBroke(); }, 1400);
+  });
+}
+
+// la grande borne « Ruée vers l'or » : le lancer entier (bonus compris) sort d'une graine tirée au hasard ;
+// le salon reçoit la mise et la graine, et rejoue exactement le même lancer sur l'écran de la borne
+const MINE_SFX = { win: 'win', big: 'big', feature: 'chime', peg: 'peg', land: 'coin', up: 'win', empty: 'tick', tease: 'tease', bigwin: 'bigwin' };
+function openMine(s, root) {
+  S.ui = mountMine(root, {
+    title: s.title, sfx, bet: S.lastMineBet,
+    onBet: (b) => casino && casino.setMineBet(s.id, b),
+    capital: () => S.wallet.capital,
+    onClose: () => closeSlots(),
+    onSpin: (bet) => {
+      if (!MI.BETS.includes(bet) || !E.canBet(S.wallet, bet)) return false;
+      E.wager(S.wallet, bet, 'slots');
+      const seed = randInt(0x100000000), res = MI.spin(bet, seeded(seed));
+      // crédité tout de suite (rien ne se perd si la page se ferme pendant le bonus), montré à la fin de l'écran
+      E.credit(S.wallet, res.total, 'slots', { bet, label: MI.MACHINE.name });
+      S.disp = S.wallet.capital - res.total; S.lastMineBet = bet;
+      save();
+      const ui = S.ui;
+      casino.spinMachine(s.id, res, { onTick: () => sfx.play('tick'), onStop: () => sfx.play('stop'), onEvent: (k) => MINE_SFX[k] && sfx.play(MINE_SFX[k]), onDone: () => ui.finish(res) });
+      netSend({ t: 'sp', m: s.id, bet, seed });
+      return true;
+    },
+  });
+  S.ui.onEnd((res) => {
+    S.disp = S.wallet.capital; S.dirty = true;
+    if (res.total >= res.bet * 20) hud.toast(`🎉 Ruée vers l'or : <b>${E.fmt(res.total)}</b> !`, 4);
     if (E.isBroke(S.wallet)) setTimeout(() => { if (S.mode === 'slots' && !S.ui.busy) showBroke(); }, 1400);
   });
 }
@@ -251,12 +287,16 @@ function showSeats() {
     closeTable(); hud.toast('Quelqu\'un s\'est assis à cette table juste avant toi.', 4);
   }
 }
+const validMine = (m) => casino && typeof m.m === 'string' && casino.machineIds().includes(m.m) && casino.machineKind(m.m) === 'mine'
+  && MI.BETS.includes(m.bet) && Number.isInteger(m.seed) && m.seed >= 0 && m.seed < 0x100000000;
 const validSpin = (m) => {
+  if (casino && casino.machineKind(m.m) === 'mine') return validMine(m);
   const def = MACHINES.fruits;
   return casino && typeof m.m === 'string' && casino.machineIds().includes(m.m) && validBet(def, m.lines, m.coin)
     && Array.isArray(m.stops) && m.stops.length === def.reels.length && m.stops.every((v, i) => Number.isInteger(v) && v >= 0 && v < def.reels[i].length);
 };
 function playRemoteSpin(m) {
+  if (casino.machineKind(m.m) === 'mine') { casino.spinMachine(m.m, MI.spin(m.bet, seeded(m.seed)), {}); return; }
   const def = MACHINES.fruits, grid = gridAt(def, m.stops);
   casino.spinMachine(m.m, { stops: m.stops, grid, ...evaluate(def, grid, m.lines, m.coin) }, {});
 }
@@ -516,7 +556,7 @@ function onMsg(from, m) {
     if (S.role === 'host') {
       if (!validSpin(m) || S.seats.get(m.m) !== from) return; // seul celui qui est assis fait tourner sa borne
       playRemoteSpin(m);
-      H.send('all', { t: 'sp', m: m.m, stops: m.stops, lines: m.lines, coin: m.coin, from });
+      H.send('all', { t: 'sp', m: m.m, stops: m.stops, lines: m.lines, coin: m.coin, bet: m.bet, seed: m.seed, from });
     } else if (m.from !== S.myId && validSpin(m)) playRemoteSpin(m);
     return;
   }

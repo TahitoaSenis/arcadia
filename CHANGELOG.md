@@ -1,5 +1,16 @@
 # Journal des versions — Arcadia
 
+## 5.164 — 26 novembre 2026
+- **Arcadia Casino** — Trois grandes bornes « Ruée vers l'or » remplacent trois Fruit Royal, au bout de l'allée des machines.
+  - De vraies grandes bornes : une carrosserie sculptée, un grand écran vertical et incurvé, des LED qui courent le long de la borne, un fronton à ampoules qui clignotent, des boutons éclairés et un halo de lumière au sol. Mise de 0,20 € à 5 € par lancer, 50 lignes.
+  - Des animations comme sur les vraies machines : symboles dessinés, rouleaux flous qui ralentissent et rebondissent, suspense quand le bonus est presque là, symboles gagnants qui s'animent et lignes montrées une à une.
+  - Les gros gains (BIG WIN, MEGA WIN, EPIC WIN) font pleuvoir les pièces sur l'écran avec un compteur qui défile ; des pièces jaillissent de la borne et ses lumières se mettent en fête.
+  - 3 symboles roue lancent la roue bonus : de 5 à 50 fois la mise, ou un jackpot (Mini, Minor, Major, Grand).
+  - 6 pépites lancent le garde et relance : les pépites restent, 3 relances, et chaque pépite qui retombe sur une autre la fait monter (lingot, coffre, filon). Les 15 cases remplies donnent le Grand.
+  - Tout le jeu, bonus compris, se déroule sur l'écran de la borne, et les autres joueurs le voient en direct.
+  - Un écran de grande machine : bandeau SUPER avec le GRAND, MAJOR, MINOR et MINI, la grande roue en éventail devant l'entrée de la mine, les rouleaux en bas et les compteurs de mise et de gain. Les symboles (pépites, dynamite, casque, wagonnet, lingot, lampe) sont rendus en 3D, en or et en reflets.
+  - La salle est plus réaliste : la lumière et les reflets viennent d'une vraie salle photographiée, la moquette a le tissage d'un vrai tissu, et un halo entoure les lumières (on peut le couper dans les Réglages si l'ordinateur peine).
+
 ## 5.163 — 25 novembre 2026
 - **Arcadia Casino** — Un nouveau jeu : un grand casino en 3D où l'on se promène entre les machines et les tables, avec de l'argent fictif.
   - On entre par un hall de marbre, tapis rouge et cordons de velours. Dans la salle : les machines à sous, un bar et son restaurant, et deux arènes où des rangées de fauteuils font face à un écran géant (roulette d'un côté, cartes de l'autre).

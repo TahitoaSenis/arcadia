@@ -24,7 +24,7 @@ const strip = (counts) => {
 
 // toutes les lignes de 5 cases qui ne sautent jamais plus d'une rangée d'un rouleau à l'autre, des plus simples aux plus tordues,
 // les dix lignes classiques en tête ; une machine prend les n premières
-function makeLines(n) {
+export function makeLines(n) {
   const classic = ['11111', '00000', '22222', '01210', '21012', '00122', '22100', '10001', '12221', '10101'];
   const all = [];
   for (let k = 0; k < 243; k++) {

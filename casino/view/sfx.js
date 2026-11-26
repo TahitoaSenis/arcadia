@@ -36,6 +36,11 @@ export class Sfx {
   play(name, opt = {}) {
     if (!this.ctx) return;
     switch (name) {
+      case 'tease': for (let i = 0; i < 10; i++) this.tone(300 + i * 60, 0.14, { type: 'triangle', vol: 0.05, at: i * 0.13 }); break; // suspense : ça monte
+      case 'bigwin': // fanfare et pluie de pièces
+        [523, 659, 784, 1046, 784, 1046, 1318].forEach((f, i) => this.tone(f, 0.3, { type: 'square', vol: 0.06, at: i * 0.14 }));
+        for (let i = 0; i < 30; i++) this.tone(1800 + ((i * 337) % 900), 0.06, { type: 'triangle', vol: 0.04, at: 0.9 + i * 0.09 });
+        break;
       case 'peg': this.noise(0.03, { vol: 0.18, hp: 2200 }); this.tone(1800, 0.03, { type: 'square', vol: 0.03 }); break; // téton de la grande roue
       case 'tick': this.noise(0.02, { vol: 0.12, at: opt.at || 0, hp: 3500 }); break;              // cran du rouleau
       case 'stop': this.tone(140, 0.12, { type: 'square', vol: 0.12, at: opt.at || 0, slide: 0.6 }); this.noise(0.05, { vol: 0.15, at: opt.at || 0, hp: 800 }); break;

@@ -1,0 +1,11 @@
+Matières et éclairage d'Arcadia Casino : Poly Haven (https://polyhaven.com), domaine public (CC0 1.0,
+https://creativecommons.org/publicdomain/zero/1.0/) : utilisation libre, même commerciale, sans obligation de citer.
+On les cite quand même, avec plaisir.
+
+  moquette.jpg, moquette_relief.jpg, moquette_lisse.jpg
+      Quatrefoil Jacquard Fabric  https://polyhaven.com/a/quatrefoil_jacquard_fabric
+      (1024 px, par tools/polyhaven-tex.py ; le relief donne son tissage à la moquette dessinée)
+  salle.jpg
+      Pretville Cinema (HDRI)  https://polyhaven.com/a/pretville_cinema
+      (1k, ramené de HDR en JPEG par un tonemapping de Reinhard : éclairage d'ambiance et reflets de la salle,
+      et lumière des symboles 3D de la grande borne)

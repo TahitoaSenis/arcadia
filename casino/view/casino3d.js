@@ -9,7 +9,13 @@
 import * as THREE from '../../shared/vendor/three/three.module.min.js';
 import { RoomEnvironment } from '../../shared/vendor/three/RoomEnvironment.js';
 import { gltfLoader } from '../../shared/vendor/three/gltf-draco.js';
+import { EffectComposer } from '../../shared/vendor/three/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from '../../shared/vendor/three/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from '../../shared/vendor/three/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from '../../shared/vendor/three/jsm/postprocessing/OutputPass.js';
 import { SYMBOLS, MACHINES, gridAt } from '../engine/games/slots.js';
+import { MACHINE as MINE } from '../engine/games/mine.js';
+import { createMineScreen, setSymbolArt } from './mine-screen.js';
 import { SLICES, SLICE_COLOR } from '../engine/games/wheel.js';
 import { fmt, fmtPct, STATUS_LABEL } from '../engine/economy.js';
 import { WHEEL_ORDER, colorOf } from '../engine/games/roulette.js';
@@ -56,7 +62,7 @@ export function createCasino(stage, { onLost, onTick } = {}) {
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 0.95;
   stage.appendChild(renderer.domElement);
   renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); onLost && onLost(); });
 
@@ -64,13 +70,27 @@ export function createCasino(stage, { onLost, onTick } = {}) {
   scene.background = new THREE.Color('#120910');
   scene.fog = new THREE.Fog('#120910', 30, 70);
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+  let envRT = pmrem.fromScene(new RoomEnvironment(), 0.04); // en attendant la vraie salle (tex/salle.jpg)
   scene.environment = envRT.texture;
-  scene.environmentIntensity = 0.35; // reflets du marbre, de l'or et du chrome ; la lumière vient surtout des lampes
+  scene.environmentIntensity = 0.5; // reflets du marbre, de l'or et du chrome ; la lumière vient surtout des lampes
   pmrem.dispose();
+  new THREE.TextureLoader().load('tex/salle.jpg', (t) => {
+    if (!alive) return;
+    t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
+    const pm = new THREE.PMREMGenerator(renderer), rt = pm.fromEquirectangular(t);
+    envRT.dispose(); envRT = rt; scene.environment = rt.texture; pm.dispose(); t.dispose();
+    makeSymbolArt();
+  }, undefined, () => makeSymbolArt());
   const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 120);
   camera.rotation.order = 'YXZ';
   let alive = true;
+  // halo lumineux autour de ce qui brille (lustres, LED, néons, écrans), comme sur une photo de casino ; réglable
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.38, 0.45, 0.9);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+  let bloomOn = true;
 
   // ---------- outils
   const redraws = [];
@@ -110,34 +130,35 @@ export function createCasino(stage, { onLost, onTick } = {}) {
     velvet: std({ map: photo('l5_velours.jpg', 1, 1), color: '#c21f3a', roughness: 0.9 }),
     felt: std({ color: '#0d6b3c', roughness: 0.95 }),
     black: std({ color: '#121014', roughness: 0.5 }),
-    neonGold: basic('#ffcc55'), neonPink: basic('#ff3fa4'), neonCyan: basic('#33e6ff'),
+    neonGold: basic('#c9a066'), // gorges et filets : une lumière chaude et douce, pas un néon d'arcade
+    neonPink: basic('#ff3fa4'), neonCyan: basic('#33e6ff'),
   };
 
   // ---------- lumières : peu nombreuses et sans ombres (les petites cartes graphiques suivent)
-  scene.add(new THREE.HemisphereLight('#ffe2b8', '#3a1018', 0.9));
+  scene.add(new THREE.HemisphereLight('#ffe0bf', '#2a1014', 0.65));
   for (const [x, y, z, c, i] of [
     [0, 5.4, 21, '#ffe0b0', 40], [0, 6.4, 3, '#ffd59a', 70], [-16, 6.3, -10, '#ffd59a', 55],
     [-17, 5.8, 9.5, '#ffbf80', 45], [16, 6.3, -12, '#ffd59a', 50], [16, 6.3, 8, '#ffd59a', 50],
   ]) { const l = new THREE.PointLight(c, i, 24, 1.4); l.position.set(x, y, z); scene.add(l); }
 
   // ---------- sols et plafonds
+  // moquette de casino, sobre : fond lie-de-vin, médaillons et rinceaux dorés éteints, grain du tissu
   const carpet = canvasTex(512, 512, (g, w) => {
-    g.fillStyle = '#4a0d1f'; g.fillRect(0, 0, w, w);
+    g.fillStyle = '#3a0f1a'; g.fillRect(0, 0, w, w);
+    for (let k = 0; k < 5000; k++) { g.fillStyle = `rgba(${k % 2 ? 0 : 120},${k % 2 ? 0 : 40},${k % 2 ? 0 : 50},.08)`; g.fillRect((k * 7919) % w, (k * 104729) % w, 2, 2); }
     const c = w / 2;
-    // rosaces dorées et volutes, façon moquette de casino
     for (const [x, y] of [[0, 0], [w, 0], [0, w], [w, w], [c, c]]) {
-      for (let r = 92; r > 20; r -= 24) { g.strokeStyle = r % 48 ? '#d4a23c' : '#1d7f86'; g.lineWidth = 7; g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke(); }
-      g.fillStyle = '#e8b84a'; g.beginPath(); g.arc(x, y, 14, 0, TAU); g.fill();
+      g.strokeStyle = '#8c6a34'; g.lineWidth = 3;
+      for (let k = 0; k < 8; k++) { g.save(); g.translate(x, y); g.rotate((k / 8) * TAU); g.beginPath(); g.ellipse(0, -46, 14, 34, 0, 0, TAU); g.stroke(); g.restore(); }
+      g.strokeStyle = '#2f4f52'; g.lineWidth = 4; g.beginPath(); g.arc(x, y, 92, 0, TAU); g.stroke();
+      g.fillStyle = '#8c6a34'; g.beginPath(); g.arc(x, y, 10, 0, TAU); g.fill();
     }
-    g.strokeStyle = '#7a1730'; g.lineWidth = 10;
-    for (const [x, y] of [[c, 0], [0, c], [w, c], [c, w]]) {
-      g.beginPath(); for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU; g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 60, y + Math.sin(a) * 60); } g.stroke();
-      g.fillStyle = '#1d7f86'; g.beginPath(); g.arc(x, y, 18, 0, TAU); g.fill();
-    }
-    g.fillStyle = '#f0c75a';
-    for (let k = 0; k < 40; k++) { const x = (k * 97) % w, y = (k * 211) % w; g.beginPath(); g.arc(x, y, 3, 0, TAU); g.fill(); }
-  }, [12, 9]);
-  const hallFloor = add(new THREE.PlaneGeometry(48, 36), std({ map: carpet, roughness: 0.95 }), 0, 0, -2);
+    g.strokeStyle = 'rgba(140,106,52,.55)'; g.lineWidth = 2;
+    for (const [x, y] of [[c, 0], [0, c], [w, c], [c, w]]) { g.beginPath(); g.moveTo(x - 30, y); g.quadraticCurveTo(x, y - 30, x + 30, y); g.quadraticCurveTo(x, y + 30, x - 30, y); g.stroke(); }
+  }, [20, 15]);
+  // le dessin de la moquette, et le tissage d'un vrai jacquard (Poly Haven) pour le relief et la matière
+  const weave = new THREE.TextureLoader().load('tex/moquette_relief.jpg'); weave.wrapS = weave.wrapT = THREE.RepeatWrapping; weave.repeat.set(70, 52);
+  const hallFloor = add(new THREE.PlaneGeometry(48, 36), std({ map: carpet, bumpMap: weave, bumpScale: 1.2, roughness: 0.92 }), 0, 0, -2);
   hallFloor.rotation.x = -Math.PI / 2;
   const lobbyFloor = add(new THREE.PlaneGeometry(20, 10), std({ map: photo('l5_marbre_blanc.jpg', 5, 2.5), roughness: 0.12 }), 0, 0, 21);
   lobbyFloor.rotation.x = -Math.PI / 2;
@@ -162,10 +183,10 @@ export function createCasino(stage, { onLost, onTick } = {}) {
 
   // ---------- murs : papier peint, lambris de noyer, cimaise dorée
   const wallpaper = canvasTex(512, 512, (g, w) => {
-    g.fillStyle = '#3a0c1c'; g.fillRect(0, 0, w, w);
-    g.strokeStyle = 'rgba(214,166,64,.35)'; g.lineWidth = 3;
+    g.fillStyle = '#2c0d16'; g.fillRect(0, 0, w, w);
+    g.strokeStyle = 'rgba(214,166,64,.16)'; g.lineWidth = 2;
     for (let k = -w; k < w * 2; k += 128) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + w, w); g.moveTo(k + w, 0); g.lineTo(k, w); g.stroke(); }
-    g.fillStyle = 'rgba(232,184,74,.55)';
+    g.fillStyle = 'rgba(232,184,74,.26)';
     for (let x = 0; x <= w; x += 128) for (let y = 0; y <= w; y += 128) {
       const cx = x + 64, cy = y + 64;
       g.beginPath(); g.ellipse(cx, cy - 14, 8, 18, 0, 0, TAU); g.ellipse(cx - 14, cy + 6, 14, 7, -0.6, 0, TAU); g.ellipse(cx + 14, cy + 6, 14, 7, 0.6, 0, TAU); g.fill();
@@ -342,7 +363,7 @@ export function createCasino(stage, { onLost, onTick } = {}) {
   // =============================================================== machines à sous (nord-ouest)
   const screens = new Map();
   const machineMats = ['#b3122c', '#1f4fb8', '#128a4c', '#6c22b5', '#c0661a', '#0f7f8f'].map((c) => std({ color: c, metalness: 0.4, roughness: 0.25 }));
-  const ledMats = ['#ff3fa4', '#33e6ff', '#ffcc55'].map(basic);
+  const ledMats = ['#c4587a', '#5a9fb8', '#c9a95a'].map(basic);
   const marquee = canvasTex(512, 128, (g, w, h) => {
     const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#2a0b14'); gr.addColorStop(1, '#100408');
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
@@ -351,11 +372,270 @@ export function createCasino(stage, { onLost, onTick } = {}) {
   });
   const marqueeMat = new THREE.MeshBasicMaterial({ map: marquee, toneMapped: false });
   const glassMat = std({ color: '#ffffff', transparent: true, opacity: 0.08, roughness: 0, metalness: 1 });
+  // ---- symboles de la grande borne, rendus une fois en vraie 3D (or métallique, plastique verni, reflets de la salle)
+  // dans une petite scène à part, puis copiés en images pour l'écran de la borne (view/mine-screen.js : setSymbolArt).
+  const SYM_PX = 256;
+  function symbolObject(key, extra) {
+    const o = new THREE.Group();
+    const gold = new THREE.MeshPhysicalMaterial({ color: '#f2b53a', metalness: 1, roughness: 0.22, clearcoat: 0.4 });
+    const nugget = (r, seed) => {
+      const geo = new THREE.IcosahedronGeometry(r, 3), p = geo.attributes.position, v = new THREE.Vector3();
+      for (let k = 0; k < p.count; k++) {
+        v.fromBufferAttribute(p, k);
+        const n = 1 + 0.16 * Math.sin(v.x * 9 + seed) * Math.cos(v.y * 7 - seed) + 0.08 * Math.sin(v.z * 15 + seed * 2);
+        v.multiplyScalar(n); v.y *= 0.8; p.setXYZ(k, v.x, v.y, v.z);
+      }
+      geo.computeVertexNormals();
+      return new THREE.Mesh(geo, gold);
+    };
+    if (key === 'pepite') { const n = nugget(0.62, 1.3); n.rotation.set(0.4, 0.6, 0.2); o.add(n); }
+    else if (key === 'mineur') { // casque de mineur et sa lampe
+      const yellow = new THREE.MeshPhysicalMaterial({ color: '#f2c21a', roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.15 });
+      o.add(new THREE.Mesh(new THREE.SphereGeometry(0.55, 40, 20, 0, TAU, 0, Math.PI / 2), yellow));
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.74, 0.05, 40), yellow); o.add(brim);
+      const ridge = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.04, 8, 32, Math.PI), yellow); ridge.rotation.y = Math.PI / 2; ridge.position.y = 0.2; o.add(ridge);
+      const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.16, 28), new THREE.MeshStandardMaterial({ color: '#2a2a30', metalness: 0.9, roughness: 0.3 }));
+      lamp.rotation.x = Math.PI / 2; lamp.position.set(0, 0.32, 0.5); o.add(lamp);
+      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.13, 28), new THREE.MeshBasicMaterial({ color: '#fff6c8' })); lens.position.set(0, 0.32, 0.585); o.add(lens);
+      o.rotation.set(0.35, -0.5, 0); o.position.y = -0.2;
+    } else if (key === 'chariot') { // wagonnet de mine rempli de pépites
+      const iron = new THREE.MeshStandardMaterial({ color: '#6a6d75', metalness: 0.85, roughness: 0.42 });
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.55, 0.62, 4, 1, true), iron); body.rotation.y = Math.PI / 4; body.scale.set(1, 1, 0.7); o.add(body);
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.04, 0.52), iron); floor.position.y = -0.3; o.add(floor);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.04, 6, 4), iron); rim.rotation.set(Math.PI / 2, 0, Math.PI / 4); rim.scale.set(1, 0.7, 1); rim.position.y = 0.31; o.add(rim);
+      const dark = new THREE.MeshStandardMaterial({ color: '#1c1c20', metalness: 0.7, roughness: 0.5 });
+      for (const [x, z] of [[-0.35, 0.3], [0.35, 0.3], [-0.35, -0.3], [0.35, -0.3]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.08, 20), dark); w.rotation.x = Math.PI / 2; w.position.set(x, -0.42, z); o.add(w); }
+      [[-0.25, 0.3, 0, 0.22, 1], [0.2, 0.34, 0.05, 0.25, 2], [0, 0.42, -0.1, 0.2, 3], [0.38, 0.3, -0.05, 0.16, 4], [-0.42, 0.28, 0.08, 0.15, 5]].forEach(([x, y, z, r, s]) => { const n = nugget(r, s); n.position.set(x, y, z); o.add(n); });
+      o.rotation.set(0.3, -0.45, 0);
+    } else if (key === 'dynamite') { // trois bâtons, une bande de papier, la mèche et son étincelle
+      const red = new THREE.MeshPhysicalMaterial({ color: '#c41e16', roughness: 0.55, clearcoat: 0.3 });
+      for (const x of [-0.2, 0, 0.2]) { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1.1, 24), red); s.position.set(x, 0, x === 0 ? 0.12 : 0); o.add(s); }
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.18, 32), new THREE.MeshStandardMaterial({ color: '#d9c9a0', roughness: 0.9 })); band.scale.set(1, 1, 0.65); o.add(band);
+      const fuse = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.55, 0.12), new THREE.Vector3(0.1, 0.75, 0.15), new THREE.Vector3(0.3, 0.78, 0.1)]), 12, 0.022, 6), new THREE.MeshStandardMaterial({ color: '#cbb88a', roughness: 0.9 }));
+      o.add(fuse);
+      const spark = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), new THREE.MeshBasicMaterial({ color: '#fff3a0' })); spark.position.set(0.3, 0.78, 0.1); o.add(spark);
+      o.rotation.set(0.2, -0.4, -0.35);
+    } else if (key === 'wild') { // lingot d'or gravé « WILD »
+      const ingot = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.7, 0.42, 4), gold); ingot.rotation.y = Math.PI / 4; ingot.scale.set(1.5, 1, 0.75); o.add(ingot);
+      const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d');
+      g.fillStyle = '#000'; g.fillRect(0, 0, 256, 128); g.fillStyle = '#fff'; g.font = '400 72px Bungee, Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('WILD', 128, 70);
+      const t = new THREE.CanvasTexture(c);
+      const top = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.5), new THREE.MeshPhysicalMaterial({ color: '#f2b53a', metalness: 1, roughness: 0.18, bumpMap: t, bumpScale: -6 }));
+      top.rotation.x = -Math.PI / 2; top.position.y = 0.212; o.add(top);
+      o.rotation.set(0.75, -0.35, 0);
+    } else if (key === 'roue') { // roue bonus en or et rouge laqué
+      const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+      for (let k = 0; k < 12; k++) { g.beginPath(); g.moveTo(128, 128); g.arc(128, 128, 128, (k / 12) * TAU, ((k + 1) / 12) * TAU); g.fillStyle = k % 2 ? '#b0101e' : '#f2b53a'; g.fill(); }
+      g.fillStyle = '#1a0c04'; g.beginPath(); g.arc(128, 128, 46, 0, TAU); g.fill(); g.fillStyle = '#ffd34d'; g.font = '400 26px Bungee, Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('BONUS', 128, 130);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.12, 48), [new THREE.MeshStandardMaterial({ color: '#6a3d0c', metalness: 1, roughness: 0.3 }), new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.25, clearcoat: 1 }), gold]);
+      disc.rotation.x = Math.PI / 2; o.add(disc);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.06, 12, 48), gold); o.add(ring);
+      for (let k = 0; k < 12; k++) { const a = (k / 12) * TAU, b = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), new THREE.MeshBasicMaterial({ color: '#fff3c4' })); b.position.set(Math.cos(a) * 0.66, Math.sin(a) * 0.66, 0.06); o.add(b); }
+      o.rotation.set(-0.15, 0.35, 0);
+    } else if (key === 'lanterne' && extra) {
+      const m = extra.clone(true); o.add(m);
+      const flame = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), new THREE.MeshBasicMaterial({ color: '#ffb02e' }));
+      const bb = new THREE.Box3().setFromObject(m); flame.position.set((bb.min.x + bb.max.x) / 2, bb.min.y + (bb.max.y - bb.min.y) * 0.42, (bb.min.z + bb.max.z) / 2); flame.scale.setScalar((bb.max.y - bb.min.y) * 1.4); o.add(flame);
+      o.rotation.set(0.15, -0.4, 0);
+    }
+    return o;
+  }
+  // rend chaque symbole dans une cible hors écran et le recopie dans un canvas (fond transparent)
+  function renderSymbols(keys, extra) {
+    const rt = new THREE.WebGLRenderTarget(SYM_PX, SYM_PX, { samples: 4 }); rt.texture.colorSpace = THREE.SRGBColorSpace;
+    const sc = new THREE.Scene(); sc.environment = scene.environment; sc.environmentIntensity = 1.8;
+    const key = new THREE.DirectionalLight('#fff2dc', 4.2); key.position.set(-2, 3, 3); sc.add(key);
+    sc.add(new THREE.AmbientLight('#ffffff', 0.8));
+    const rim = new THREE.DirectionalLight('#ffb070', 2.2); rim.position.set(2.5, 1, -2); sc.add(rim);
+    const cam = new THREE.PerspectiveCamera(28, 1, 0.1, 20); cam.position.set(0, 0, 4.2); cam.lookAt(0, 0, 0);
+    const buf = new Uint8Array(SYM_PX * SYM_PX * 4), out = {};
+    const prevColor = renderer.getClearColor(new THREE.Color()), prevAlpha = renderer.getClearAlpha();
+    for (const k of keys) {
+      const obj = symbolObject(k, extra); if (!obj.children.length) continue;
+      const bb = new THREE.Box3().setFromObject(obj), size = bb.getSize(new THREE.Vector3()), mid = bb.getCenter(new THREE.Vector3());
+      const holder = new THREE.Group(); holder.add(obj); obj.position.sub(mid); holder.scale.setScalar(2.15 / Math.max(size.x, size.y, size.z * 0.8)); sc.add(holder);
+      renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(sc, cam);
+      renderer.readRenderTargetPixels(rt, 0, 0, SYM_PX, SYM_PX, buf);
+      const c = document.createElement('canvas'); c.width = c.height = SYM_PX;
+      const g = c.getContext('2d'), img = g.createImageData(SYM_PX, SYM_PX);
+      for (let y = 0; y < SYM_PX; y++) img.data.set(buf.subarray((SYM_PX - 1 - y) * SYM_PX * 4, (SYM_PX - y) * SYM_PX * 4), y * SYM_PX * 4); // la cible est à l'envers
+      g.putImageData(img, 0, 0);
+      out[k] = c;
+      sc.remove(holder);
+      holder.traverse((o2) => { if (o2.geometry) o2.geometry.dispose(); });
+    }
+    renderer.setRenderTarget(null); renderer.setClearColor(prevColor, prevAlpha);
+    rt.dispose();
+    return out;
+  }
+  function makeSymbolArt() {
+    if (!alive) return;
+    setSymbolArt(renderSymbols(['pepite', 'mineur', 'chariot', 'dynamite', 'wild', 'roue']));
+    model(BR + 'models/hotel/vintage_oil_lamp.glb').then((lamp) => { if (lamp && alive) setSymbolArt(renderSymbols(['lanterne'], lamp)); });
+  }
+
+  // ---- les grandes bornes « Ruée vers l'or », comme les grandes machines de casino d'aujourd'hui :
+  // une carrosserie sculptée d'une seule pièce (profil extrudé, arêtes arrondies : socle, pupitre qui avance,
+  // colonne d'écran légèrement penchée, chapeau arrondi), un écran vertical concave, des LED qui courent le long
+  // du profil, un fronton à ampoules, des boutons éclairés, un monnayeur, un halo de lumière au sol.
+  // Les gros gains font jaillir des pièces en 3D et mettent les LED en fête (effets vus par tout le salon).
+  const MINE_SEATS = [12, 13, 14]; // la rangée la plus proche de l'allée
+  const SCR_W = 0.8, SCR_H = 1.36, SCR_Y = 1.74, BEND = 0.08;
+  const bent = (w, h, bend) => {
+    const geo = new THREE.PlaneGeometry(w, h, 1, 24), pos = geo.attributes.position;
+    for (let k = 0; k < pos.count; k++) { const t = pos.getY(k) / (h / 2); pos.setZ(k, bend * t * t); }
+    geo.computeVertexNormals();
+    return geo;
+  };
+  // profil de la carrosserie (u : vers le joueur, v : hauteur), extrudé sur la largeur de la borne
+  const BODY_W = 0.92;
+  const bodyGeo = (() => {
+    const s = new THREE.Shape();
+    s.moveTo(-0.36, 0); s.lineTo(0.3, 0); s.lineTo(0.34, 0.08); s.lineTo(0.36, 0.76);
+    s.quadraticCurveTo(0.47, 0.82, 0.45, 0.9); s.lineTo(0.17, 1.02);
+    s.lineTo(0.1, 1.04); s.quadraticCurveTo(0.02, 1.8, 0.02, 2.4); // colonne d'écran creusée : l'écran se pose devant
+    s.quadraticCurveTo(-0.02, 2.5, -0.18, 2.5); s.quadraticCurveTo(-0.36, 2.48, -0.36, 2.3); s.lineTo(-0.36, 0);
+    const geo = new THREE.ExtrudeGeometry(s, { depth: BODY_W - 0.04, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 3, curveSegments: 16 });
+    geo.translate(0, 0, -(BODY_W - 0.04) / 2);
+    geo.rotateY(-Math.PI / 2); // u → +z (vers le joueur), épaisseur → x
+    return geo;
+  })();
+  // bord avant du profil, suivi par les LED (côtés gauche et droit)
+  const ledPath = (x) => new THREE.CatmullRomCurve3([[0.31, 0.04], [0.37, 0.7], [0.46, 0.86], [0.18, 1.0], [0.11, 1.12], [0.08, 1.8], [0.03, 2.38], [-0.06, 2.49]].map(([u, v]) => new THREE.Vector3(x, v, u)));
+  // texture des LED : des taches de lumière espacées, qu'on fait défiler pour les faire courir
+  const chase = (() => {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 4;
+    const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 128, 0);
+    gr.addColorStop(0, 'rgba(255,255,255,.15)'); gr.addColorStop(0.35, '#ffffff'); gr.addColorStop(0.5, '#ffffff'); gr.addColorStop(0.65, 'rgba(255,255,255,.3)'); gr.addColorStop(1, 'rgba(255,255,255,.15)');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 4);
+    const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.repeat.set(10, 1); return t;
+  })();
+  const mineBody = std({ color: '#141218', metalness: 0.75, roughness: 0.28 });
+  const mineTrim = std({ color: '#c9973e', metalness: 1, roughness: 0.25 });
+  const deckTex = canvasTex(512, 160, (g, w) => {
+    g.fillStyle = '#0b0a10'; g.fillRect(0, 0, w, 160);
+    g.fillStyle = '#f5c542'; g.font = '800 24px Nunito, sans-serif'; g.textAlign = 'center'; g.fillText('CHOISIS TA MISE', w / 2, 36);
+    ['0,20', '0,50', '1', '2', '5'].forEach((t, k) => {
+      const x = 52 + k * 102; g.fillStyle = '#2a1a08'; g.beginPath(); g.arc(x, 100, 36, 0, TAU); g.fill();
+      g.strokeStyle = '#f5c542'; g.lineWidth = 4; g.stroke(); g.fillStyle = '#fff'; g.font = '900 22px Nunito, sans-serif'; g.fillText(t + ' €', x, 108);
+    });
+  });
+  const panelTex = canvasTex(512, 384, (g, w, h) => { // façade du socle : plaque dorée, grilles des haut-parleurs
+    g.fillStyle = '#121016'; g.fillRect(0, 0, w, h);
+    for (const cx of [110, 402]) { g.fillStyle = '#060508'; g.beginPath(); g.arc(cx, 150, 70, 0, TAU); g.fill(); g.fillStyle = '#2a2830'; for (let y = -60; y <= 60; y += 12) for (let x = -60; x <= 60; x += 12) if (x * x + y * y < 3400) { g.beginPath(); g.arc(cx + x, 150 + y, 3, 0, TAU); g.fill(); } }
+    g.fillStyle = '#c9973e'; g.fillRect(150, 300, 212, 46); g.fillStyle = '#1a1206'; g.font = '400 30px Bungee, Impact, sans-serif'; g.textAlign = 'center'; g.fillText('ARCADIA', w / 2, 334);
+  });
+  const topTex = canvasTex(512, 160, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#3d2410'); gr.addColorStop(1, '#140804'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '400 56px Bungee, Impact, sans-serif';
+    g.lineWidth = 8; g.strokeStyle = '#2a1400'; g.strokeText("RUÉE VERS L'OR", w / 2, h / 2 + 4);
+    const tg = g.createLinearGradient(0, 40, 0, 120); tg.addColorStop(0, '#fff3b0'); tg.addColorStop(0.5, '#f5c542'); tg.addColorStop(1, '#a8650e');
+    g.fillStyle = tg; g.fillText("RUÉE VERS L'OR", w / 2, h / 2 + 4);
+  });
+  const glowTex = (() => { // halo de lumière posé au sol devant la borne
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+    const gr = g.createRadialGradient(64, 64, 4, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c);
+  })();
+  const bulbGeo = new THREE.SphereGeometry(0.018, 8, 6), btnGeo = new THREE.BoxGeometry(0.08, 0.02, 0.05);
+  function buildMine(g, i) {
+    add(bodyGeo, mineBody, 0, 0, 0, g);
+    // façade du socle, plaque et haut-parleurs ; monnayeur à voyant vert
+    add(new THREE.PlaneGeometry(0.62, 0.46), std({ map: panelTex, roughness: 0.5, metalness: 0.3 }), 0, 0.42, 0.361, g);
+    box(0.12, 0.05, 0.03, M.black, 0.3, 0.68, 0.37, g);
+    add(new THREE.PlaneGeometry(0.06, 0.008), basic('#5dff9a'), 0.3, 0.68, 0.386, g);
+    // pupitre : écran tactile des mises, boutons éclairés, gros bouton de lancer
+    const deck = new THREE.Group(); deck.position.set(0, 0.95, 0.3); deck.rotation.x = -0.42; g.add(deck);
+    add(new THREE.PlaneGeometry(0.42, 0.13), new THREE.MeshBasicMaterial({ map: deckTex, toneMapped: false }), -0.14, 0.012, 0.0, deck).rotation.x = -Math.PI / 2;
+    const btnMats = ['#ff5a4a', '#5dd6ff', '#5dff9a', '#ffd34d'].map((c) => { const m = new THREE.MeshBasicMaterial({ color: c, toneMapped: false }); m.userData.base = c; return m; });
+    btnMats.forEach((m, k) => add(btnGeo, m, -0.3 + k * 0.1, 0.012, 0.1, deck));
+    const spinBtn = add(new THREE.CylinderGeometry(0.07, 0.075, 0.03, 28), new THREE.MeshBasicMaterial({ color: '#ffb02e', toneMapped: false }), 0.29, 0.02, 0.02, deck);
+    add(new THREE.TorusGeometry(0.075, 0.008, 8, 28), mineTrim, 0.29, 0.03, 0.02, deck).rotation.x = Math.PI / 2;
+    // écran vertical concave, légèrement penché comme la colonne, et sa vitre
+    const scr = createMineScreen(MINE_STOPS(i));
+    const tex = new THREE.CanvasTexture(scr.canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const sg = new THREE.Group(); sg.position.set(0, SCR_Y, 0.1); sg.rotation.x = -0.055; g.add(sg);
+    add(bent(SCR_W, SCR_H, BEND), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }), 0, 0, 0, sg);
+    add(bent(SCR_W + 0.02, SCR_H + 0.02, BEND), std({ color: '#ffffff', transparent: true, opacity: 0.07, roughness: 0.03, metalness: 1 }), 0, 0, 0.004, sg);
+    for (const sx of [-1, 1]) add(bent(0.025, SCR_H + 0.04, BEND), mineTrim, sx * (SCR_W / 2 + 0.012), 0, 0.002, sg);
+    // LED qui courent le long des deux arêtes avant, et sous le pupitre
+    const led = new THREE.MeshBasicMaterial({ map: chase.clone(), color: '#ffb02e', toneMapped: false });
+    led.map.needsUpdate = true;
+    for (const sx of [-1, 1]) add(new THREE.TubeGeometry(ledPath(sx * (BODY_W / 2 + 0.005)), 90, 0.013, 6), led, 0, 0, 0, g);
+    box(0.84, 0.018, 0.02, led, 0, 0.8, 0.44, g);
+    // fronton : enseigne et ampoules qui clignotent (deux groupes allumés tour à tour)
+    const tg = new THREE.Group(); tg.position.set(0, 2.66, -0.12); g.add(tg);
+    box(0.94, 0.3, 0.1, mineBody, 0, 0, 0, tg);
+    add(new THREE.PlaneGeometry(0.86, 0.24), new THREE.MeshBasicMaterial({ map: topTex, toneMapped: false }), 0, 0, 0.052, tg);
+    const pts = [];
+    for (let k = 0; k < 14; k++) pts.push([-0.45 + k * (0.9 / 13), 0.14], [-0.45 + k * (0.9 / 13), -0.14]);
+    for (let k = 1; k < 4; k++) pts.push([-0.47, -0.14 + k * 0.07], [0.47, -0.14 + k * 0.07]);
+    const bulbs = [0, 1].map((h) => {
+      const mesh = new THREE.InstancedMesh(bulbGeo, new THREE.MeshBasicMaterial({ color: '#fff1c0', toneMapped: false }), pts.length);
+      const o = new THREE.Object3D(); let n2 = 0;
+      pts.forEach(([x, y], k) => { if (k % 2 === h) { o.position.set(x, y, 0.06); o.updateMatrix(); mesh.setMatrixAt(n2++, o.matrix); } });
+      mesh.count = n2; tg.add(mesh); return mesh;
+    });
+    // halo au sol, de la couleur des LED
+    const glow = add(new THREE.PlaneGeometry(1.8, 1.4), new THREE.MeshBasicMaterial({ map: glowTex, color: '#ffb02e', transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }), 0, 0.012, 0.75, g);
+    glow.rotation.x = -Math.PI / 2;
+    return { scr, tex, led, spinBtn, btnMats, bulbs, glow };
+  }
+  const MINE_STOPS = (i) => MINE.reels.map((r, k) => (i * 7 + k * 11) % r.length);
+
+  // pièces en 3D qui jaillissent d'une borne sur un gros gain (un seul jeu d'instances pour tout le casino)
+  const COINS = 90;
+  const coinMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.03, 0.03, 0.006, 16), std({ color: '#e8b84a', metalness: 1, roughness: 0.25 }), COINS);
+  coinMesh.count = 0; coinMesh.frustumCulled = false; scene.add(coinMesh);
+  const coins = [];
+  function coinBurst(m, n) {
+    for (let k = 0; k < n && coins.length < COINS; k++) {
+      const a = Math.random() * TAU, sp = 1 + Math.random() * 2.2;
+      coins.push({ x: m.x + (Math.random() - 0.5) * 0.5, y: 2.5, z: m.z + 0.2, vx: Math.cos(a) * sp * 0.6, vy: 2 + Math.random() * 3, vz: 0.8 + Math.random() * 1.8, rx: Math.random() * 6, ry: Math.random() * 6, life: 3.2 + Math.random() * 1.2, age: -k * 0.03 });
+    }
+  }
+  const coinObj = new THREE.Object3D();
+  function stepCoins(dt) {
+    for (const c of coins) {
+      c.age += dt; if (c.age < 0) continue;
+      c.vy -= 9.8 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; c.rx += dt * 9; c.ry += dt * 6;
+      if (c.y < 0.01) { c.y = 0.01; c.vy = -c.vy * 0.35; c.vx *= 0.6; c.vz *= 0.6; c.rx *= 0.5; }
+    }
+    for (let k = coins.length - 1; k >= 0; k--) if (coins[k].age > coins[k].life) coins.splice(k, 1);
+    let n2 = 0;
+    for (const c of coins) {
+      if (c.age < 0) continue;
+      const fade = Math.min(1, (c.life - c.age) * 2);
+      coinObj.position.set(c.x, c.y, c.z); coinObj.rotation.set(c.rx, c.ry, 0); coinObj.scale.setScalar(fade); coinObj.updateMatrix();
+      coinMesh.setMatrixAt(n2++, coinObj.matrix);
+    }
+    coinMesh.count = n2; coinMesh.instanceMatrix.needsUpdate = true;
+  }
+  // ce qui se passe sur l'écran d'une borne se voit sur la borne : LED en fête, pièces, boutons
+  function mineEffect(m, kind, tier) {
+    const now = performance.now();
+    if (kind === 'bigwin') { m.party = now + (tier === 'EPIC WIN' ? 7000 : tier === 'MEGA WIN' ? 5500 : 4200); coinBurst(m, tier === 'EPIC WIN' ? 90 : tier === 'MEGA WIN' ? 60 : 35); }
+    else if (kind === 'feature') m.party = Math.max(m.party || 0, now + 2500);
+    else if (kind === 'win' || kind === 'up' || kind === 'land') m.flash = now + 500;
+  }
+
+
   const stools = [];
   let n = 0;
   for (const z of [-17.2, -11.2, -5.2]) for (let k = 0; k < 6; k++) {
     const x = -21 + k * 2.05, i = n++;
     const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+    if (MINE_SEATS.includes(i)) {
+      const id = 'slot' + i, b = buildMine(g, i);
+      screens.set(id, { id, x, z, mine: b.scr, tex: b.tex, led: b.led, spinBtn: b.spinBtn, btnMats: b.btnMats, bulbs: b.bulbs, glow: b.glow, tag: null, lastPaint: 0,
+        party: 0, flash: 0, seatPose: { x, y: 1.6, z: z + 1.62, yaw: 0, pitch: -0.07 } });
+      b.scr.paint(); b.tex.needsUpdate = true;
+      solid(x, z, 0.5, 0.42);
+      stools.push([x, 0, z + 1.0, 0, 0.85]);
+      spot({ id, kind: 'slots', machine: 'mine', title: `Ruée vers l'or n° ${MINE_SEATS.indexOf(i) + 1}`, x, z, reach: 1.9, stand: { x, z: z + 1.4, yaw: 0 }, ready: true, tp: i === MINE_SEATS[0] });
+      continue;
+    }
     const cab = machineMats[(i + Math.floor(i / 6)) % machineMats.length];
     box(0.86, 0.95, 0.72, cab, 0, 0.475, 0, g);
     box(0.9, 0.05, 0.76, M.chrome, 0, 0.97, 0, g);
@@ -424,11 +704,12 @@ export function createCasino(stage, { onLost, onTick } = {}) {
     }
     m.tex.needsUpdate = true;
   }
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (alive) for (const m of screens.values()) if (!m.anim) paintScreen(m); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (alive) for (const m of screens.values()) if (!m.mine && !m.anim) paintScreen(m); });
 
   // lance les rouleaux d'une borne : res = { stops, grid, wins, total } ; cb = { onTick, onStop, onDone }
   function spinMachine(id, res, cb = {}) {
     const m = screens.get(id); if (!m) return;
+    if (m.mine) { m.mine.start(res, { ...cb, onEvent: (k, x) => { mineEffect(m, k, x); cb.onEvent && cb.onEvent(k, x); } }); return; }
     if (m.anim) finishSpin(m); // un nouveau lancer avant la fin du précédent : on termine celui-ci d'un coup
     const seq = res.grid.map((col, i) => {
       const reel = m.machine.reels[i], F = REEL_FILL[i];
@@ -448,8 +729,26 @@ export function createCasino(stage, { onLost, onTick } = {}) {
     cb.onDone && cb.onDone(res);
   }
   function stepScreens(now) {
-    for (const m of screens.values()) if (!m.anim && m.banner && now > m.bannerUntil) { m.banner = ''; paintScreen(m, now); }
-    for (const m of screens.values()) if (m.anim) {
+    // grandes bornes : l'écran se redessine pendant un lancer, et quatre fois par seconde au repos ; les LED respirent
+    const dt = Math.min(0.05, (now - (stepScreens.last || now)) / 1000); stepScreens.last = now;
+    for (const m of screens.values()) if (m.mine) {
+      // au repos, l'écran ne se redessine que 8 fois par seconde de près (une fois par seconde de loin) : les petites cartes graphiques suivent
+      const near = Math.hypot(P.x - m.x, P.z - m.z) < 9;
+      if (m.mine.busy || now - m.lastPaint > (near ? 125 : 1000)) { m.lastPaint = now; m.mine.paint(now); m.tex.needsUpdate = true; }
+      const party = now < m.party, busy = m.mine.busy, flash = now < m.flash;
+      m.led.map.offset.x -= dt * (party ? 3.2 : busy ? 1.4 : 0.25);
+      if (party) m.led.color.setHSL((now / 900) % 1, 1, 0.55);
+      else { const k = flash ? 0.9 : busy ? 0.72 : 0.48 + 0.1 * Math.sin(now / 900 + m.x); m.led.color.setRGB(k, 0.66 * k, 0.16 * k); }
+      m.glow.material.color.copy(m.led.color); m.glow.material.opacity = party ? 0.6 : busy ? 0.45 : 0.3;
+      const blink = Math.floor(now / (party ? 110 : busy ? 260 : 700)) % 2;
+      m.bulbs[0].visible = !!blink; m.bulbs[1].visible = !blink;
+      const pulse = busy ? 0.4 : 0.6 + 0.4 * Math.abs(Math.sin(now / 500));
+      m.spinBtn.material.color.setRGB(pulse, 0.62 * pulse, 0.1 * pulse);
+      m.btnMats.forEach((b, k) => { if (party) b.color.setHSL(((now / 300) + k / 4) % 1, 1, 0.55); else b.color.set(b.userData.base); });
+    }
+    stepCoins(dt);
+    for (const m of screens.values()) if (!m.mine && !m.anim && m.banner && now > m.bannerUntil) { m.banner = ''; paintScreen(m, now); }
+    for (const m of screens.values()) if (!m.mine && m.anim) {
       paintScreen(m, now);
       if (m.anim.stopped.length === 5 && m.anim.stopped.every(Boolean)) finishSpin(m);
     }
@@ -940,14 +1239,14 @@ export function createCasino(stage, { onLost, onTick } = {}) {
       camera.position.set(P.x, EYE, P.z);
       camera.rotation.set(P.pitch, P.yaw, 0);
     }
-    renderer.render(scene, camera);
+    if (bloomOn) composer.render(); else renderer.render(scene, camera);
   }
   // s'asseoir face à l'écran d'une borne : à 70 cm, les yeux un peu sous l'écran
   const seat = { id: null, k: 0, to: null };
   function sit(id) {
     const m = screens.get(id); if (!m) return;
     P.x = m.x; P.z = m.z + 1.35; P.yaw = 0; P.pitch = -0.1;
-    seat.id = id; seat.to = { x: m.x, y: 1.55, z: m.z + 1.12, yaw: 0, pitch: Math.atan2(1.62 - 1.55, 0.95) };
+    seat.id = id; seat.to = m.seatPose || { x: m.x, y: 1.55, z: m.z + 1.12, yaw: 0, pitch: Math.atan2(1.62 - 1.55, 0.95) };
   }
   function stand() { seat.id = null; }
   // s'asseoir ailleurs qu'à une borne (gradins de la roulette) : P reste debout dans l'allée, la caméra monte à sa place
@@ -975,7 +1274,7 @@ export function createCasino(stage, { onLost, onTick } = {}) {
 
   function resize() {
     const w = stage.clientWidth || innerWidth, h = stage.clientHeight || innerHeight;
-    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+    renderer.setSize(w, h, false); composer.setSize(w, h); bloom.resolution.set(w / 2, h / 2); camera.aspect = w / h; camera.updateProjectionMatrix();
   }
   addEventListener('resize', resize); resize();
 
@@ -986,14 +1285,15 @@ export function createCasino(stage, { onLost, onTick } = {}) {
       if (o.geometry) o.geometry.dispose();
       for (const m of [].concat(o.material || [])) { if (m.map) m.map.dispose(); if (m.emissiveMap) m.emissiveMap.dispose(); m.dispose(); }
     });
-    envRT.dispose();
+    envRT.dispose(); composer.dispose();
     renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove();
   }
 
   return {
     spots, step, nearest, teleport, setBoard, dispose, canvas: renderer.domElement, pos: P,
-    spinMachine, setOccupant, sit, sitAt, stand, tableEvents, machineIds: () => [...screens.keys()], seatIds: () => [...screens.keys(), ...seatSpots.keys()],
-    setRoulette, rouletteSpin, get rouletteBusy() { return !!RLS.spin; },
+    setMineBet: (id, bet) => { const m = screens.get(id); if (m && m.mine) { m.mine.setBet(bet); m.lastPaint = 0; } },
+    spinMachine, machineKind: (id) => (screens.get(id) && screens.get(id).mine ? 'mine' : 'fruits'), setOccupant, sit, sitAt, stand, tableEvents, machineIds: () => [...screens.keys()], seatIds: () => [...screens.keys(), ...seatSpots.keys()],
+    setBloom: (on) => { bloomOn = !!on; }, setRoulette, rouletteSpin, get rouletteBusy() { return !!RLS.spin; },
     spinWheelTo, get wheelBusy() { return !!W.dur; },
   };
 }

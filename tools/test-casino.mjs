@@ -7,6 +7,7 @@ import * as RL from '../casino/engine/games/roulette.js';
 import * as BJ from '../casino/engine/games/blackjack.js';
 import * as HO from '../casino/engine/games/holdem.js';
 import * as CA from '../casino/engine/games/cases.js';
+import * as MI from '../casino/engine/games/mine.js';
 import { shoe, isCard } from '../casino/engine/cards.js';
 
 let fails = 0, n = 0;
@@ -255,6 +256,50 @@ for (const c of Object.values(CA.CASES)) {
 }
 ok(CA.CASES.debutant.price === 50 && CA.CASES.risquee.price === 200 && CA.CASES.highroller.price === 1000, 'prix : 0,50 €, 2 €, 10 €');
 ok(CA.CASES.risquee.items.at(-1).value === 2500 && CA.CASES.highroller.items.at(-1).value === 20000 && CA.CASES.debutant.items.at(-1).value === 500, 'gros lots : 5 €, 25 €, 200 €');
+
+// --- Ruée vers l'or (roue, garde et relance, jackpots)
+{
+  ok(MI.REELS.length === 5 && MI.LINES.length === 50, 'Ruée vers l\'or : 5 rouleaux, 50 lignes');
+  ok(!MI.REELS[0].includes('roue') && !MI.REELS[4].includes('roue') && [1, 2, 3].every((i) => MI.REELS[i].includes('roue')), 'la roue seulement sur les rouleaux 2 à 4');
+  ok(!MI.REELS[0].includes('wild'), 'pas de joker sur le premier rouleau');
+  ok(MI.REELS.every((r) => r.some((s, i) => s === 'pepite' && r[(i + 1) % r.length] === 'pepite')), 'des pépites empilées sur chaque rouleau');
+  let threw = false; try { MI.spin(30, seeded(1)); } catch (e) { threw = true; }
+  ok(threw, 'mise hors de la liste refusée');
+  const a = MI.spin(100, seeded(11)), b = MI.spin(100, seeded(11));
+  ok(JSON.stringify(a) === JSON.stringify(b), 'même tirage, même lancer (le salon le rejoue à l\'identique)');
+  const rnd = seeded(12);
+  let wheels = 0, holds = 0, holdOk = true, wheelOk = true, lineOk = true, full = 0;
+  for (let i = 0; i < 150000; i++) {
+    const r = MI.spin(100, rnd);
+    const roues = r.grid.filter((c) => c.includes('roue')).length, pep = r.cells.filter(Boolean).length;
+    if ((roues >= 3) !== !!r.wheel) wheelOk = false;
+    if (r.wheel) { wheels++; if (r.wheel.amount !== MI.wheelAmount(MI.WHEEL[r.wheel.seg], 100)) wheelOk = false; }
+    if ((pep >= 6) !== !!r.hold) holdOk = false;
+    if (r.lineTotal !== r.wins.reduce((s, w) => s + w.amount, 0) && Math.abs(r.lineTotal - r.wins.reduce((s, w) => s + w.amount, 0)) > r.wins.length) lineOk = false;
+    if (r.hold) {
+      holds++;
+      const h = r.hold;
+      // les relances : on s'arrête après 3 relances vides d'affilée (ou grille pleine et sans rien de neuf)
+      let empty = 0; for (const st of h.steps) empty = st.length ? 0 : empty + 1;
+      if (empty !== 3 && !h.full && h.final.some((c) => !c || (typeof c.v !== 'string' ? c.lvl < 3 : c.v !== 'major'))) holdOk = false;
+      if (h.final.filter(Boolean).length < h.start.filter(Boolean).length) holdOk = false;
+      if (!h.final.every((c) => !c || (c.lvl >= 0 && c.lvl <= 3))) holdOk = false;
+      const sum = h.final.reduce((s, c) => s + (c ? MI.cellValue(c, 100) : 0), 0) + (h.full ? MI.JACKPOTS.grand * 100 : 0);
+      if (sum !== h.amount) holdOk = false;
+      if (h.full) full++;
+    }
+    if (r.total !== r.lineTotal + (r.wheel ? r.wheel.amount : 0) + (r.hold ? r.hold.amount : 0)) lineOk = false;
+  }
+  ok(wheelOk && wheels > 100, `3 roues lancent la roue, et seulement elles (${wheels} roues)`);
+  ok(holdOk && holds > 100, `6 pépites lancent le garde et relance ; relances, crans et total justes (${holds} bonus, ${full} grilles pleines)`);
+  ok(lineOk, 'le gain d\'un lancer = lignes + roue + garde et relance');
+  // une case qui monte : pépite → lingot → coffre → filon, valeur × 1, 2, 5, 15
+  ok([0, 1, 2, 3].map((lvl) => MI.cellValue({ v: 2, lvl }, 100)).join() === '200,400,1000,3000', 'crans du garde et relance : ×1, ×2, ×5, ×15');
+  ok(MI.cellValue({ v: 'major', lvl: 0 }, 100) === 10000, 'une pépite Major vaut 100 × la mise');
+  // taux de retour sur un million de lancers (les jackpots rendent le résultat variable)
+  const s = MI.simulate(seeded(13), 1000000);
+  ok(s.rtp > 0.9 && s.rtp < 1.02, `Ruée vers l'or : retour ${(s.rtp * 100).toFixed(1)} % sur un million de lancers (roue 1/${s.wheelEvery | 0}, garde et relance 1/${s.holdEvery | 0})`);
+}
 
 console.log(fails ? `${fails} échec(s) sur ${n}` : `OK : ${n} vérifications`);
 process.exit(fails ? 1 : 0);
