@@ -74,6 +74,11 @@ kbd { display: inline-block; min-width: 1.6em; padding: 0 .35em; margin: 0 .1em;
 .bets button { white-space: nowrap; padding: 8px 10px; border-radius: 10px; border: 2px solid rgba(0, 0, 0, .3); background: rgba(0, 0, 0, .3); font-weight: 900; }
 .bets button[aria-checked="true"] { background: var(--gold); color: #3a0010; border-color: #fff; }
 .bets button:disabled { opacity: .4; cursor: not-allowed; }
+.spin-wrap { display: flex; gap: 8px; align-items: stretch; }
+.auto { padding: 10px 14px; border-radius: 14px; border: 2px solid rgba(255, 211, 77, .45); background: rgba(0, 0, 0, .4); color: var(--ink); font: 400 15px Bungee, Impact, sans-serif; }
+.auto small { display: block; font: 800 11px Nunito, sans-serif; opacity: .7; }
+.auto[aria-pressed="true"] { background: linear-gradient(#22c55e, #15803d); color: #fff; border-color: #86efac; box-shadow: 0 0 18px rgba(34, 197, 94, .55); }
+.auto:disabled { opacity: .45; cursor: not-allowed; }
 .spin { padding: 12px 22px; border-radius: 14px; border: 0; background: linear-gradient(var(--gold), #e09b1a); color: #3a0010; font: 400 20px Bungee, Impact, sans-serif; box-shadow: 0 4px 0 #8a5300; }
 .spin small { display: block; font: 800 11px Nunito, sans-serif; opacity: .7; }
 .spin:active { transform: translateY(3px); box-shadow: 0 1px 0 #8a5300; }

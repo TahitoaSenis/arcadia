@@ -372,77 +372,126 @@ export function createCasino(stage, { onLost, onTick } = {}) {
   });
   const marqueeMat = new THREE.MeshBasicMaterial({ map: marquee, toneMapped: false });
   const glassMat = std({ color: '#ffffff', transparent: true, opacity: 0.08, roughness: 0, metalness: 1 });
-  // ---- symboles de la grande borne, rendus une fois en vraie 3D (or métallique, plastique verni, reflets de la salle)
+  // ---- symboles de la grande borne Huff N' More Puff, rendus une fois en vraie 3D (vernis, chrome, reflets de la salle)
   // dans une petite scène à part, puis copiés en images pour l'écran de la borne (view/mine-screen.js : setSymbolArt).
   const SYM_PX = 256;
-  function symbolObject(key, extra) {
+  function symbolObject(key) {
     const o = new THREE.Group();
     const gold = new THREE.MeshPhysicalMaterial({ color: '#f2b53a', metalness: 1, roughness: 0.22, clearcoat: 0.4 });
-    const nugget = (r, seed) => {
-      const geo = new THREE.IcosahedronGeometry(r, 3), p = geo.attributes.position, v = new THREE.Vector3();
-      for (let k = 0; k < p.count; k++) {
-        v.fromBufferAttribute(p, k);
-        const n = 1 + 0.16 * Math.sin(v.x * 9 + seed) * Math.cos(v.y * 7 - seed) + 0.08 * Math.sin(v.z * 15 + seed * 2);
-        v.multiplyScalar(n); v.y *= 0.8; p.setXYZ(k, v.x, v.y, v.z);
+    const chrome = new THREE.MeshStandardMaterial({ color: '#e2e8f0', metalness: 0.95, roughness: 0.16 });
+    const pigBase = () => {
+      const skin = new THREE.MeshPhysicalMaterial({ color: '#ffa8c4', roughness: 0.45, clearcoat: 0.25 });
+      const snoutMat = new THREE.MeshPhysicalMaterial({ color: '#ff709a', roughness: 0.4 });
+      const dark = new THREE.MeshStandardMaterial({ color: '#1e100c', roughness: 0.3 });
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.46, 36, 24), skin); head.position.y = 0.08; o.add(head);
+      const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.24, 0.16, 28), snoutMat);
+      snout.rotation.x = Math.PI / 2; snout.scale.set(1.25, 1, 0.9); snout.position.set(0, -0.02, 0.43); o.add(snout);
+      for (const sx of [-0.09, 0.09]) {
+        const nos = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.04, 14), dark);
+        nos.rotation.x = Math.PI / 2; nos.position.set(sx, -0.02, 0.51); o.add(nos);
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 14, 12), dark);
+        eye.position.set(sx * 2.1, 0.16, 0.41); o.add(eye);
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.28, 16), skin);
+        ear.position.set(sx * 3.5, 0.46, 0.04); ear.rotation.z = -sx * 0.55; o.add(ear);
       }
-      geo.computeVertexNormals();
-      return new THREE.Mesh(geo, gold);
     };
-    if (key === 'pepite') { const n = nugget(0.62, 1.3); n.rotation.set(0.4, 0.6, 0.2); o.add(n); }
-    else if (key === 'mineur') { // casque de mineur et sa lampe
-      const yellow = new THREE.MeshPhysicalMaterial({ color: '#f2c21a', roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.15 });
-      o.add(new THREE.Mesh(new THREE.SphereGeometry(0.55, 40, 20, 0, TAU, 0, Math.PI / 2), yellow));
-      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.74, 0.05, 40), yellow); o.add(brim);
-      const ridge = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.04, 8, 32, Math.PI), yellow); ridge.rotation.y = Math.PI / 2; ridge.position.y = 0.2; o.add(ridge);
-      const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.16, 28), new THREE.MeshStandardMaterial({ color: '#2a2a30', metalness: 0.9, roughness: 0.3 }));
-      lamp.rotation.x = Math.PI / 2; lamp.position.set(0, 0.32, 0.5); o.add(lamp);
-      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.13, 28), new THREE.MeshBasicMaterial({ color: '#fff6c8' })); lens.position.set(0, 0.32, 0.585); o.add(lens);
-      o.rotation.set(0.35, -0.5, 0); o.position.y = -0.2;
-    } else if (key === 'chariot') { // wagonnet de mine rempli de pépites
-      const iron = new THREE.MeshStandardMaterial({ color: '#6a6d75', metalness: 0.85, roughness: 0.42 });
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.55, 0.62, 4, 1, true), iron); body.rotation.y = Math.PI / 4; body.scale.set(1, 1, 0.7); o.add(body);
-      const floor = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.04, 0.52), iron); floor.position.y = -0.3; o.add(floor);
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.04, 6, 4), iron); rim.rotation.set(Math.PI / 2, 0, Math.PI / 4); rim.scale.set(1, 0.7, 1); rim.position.y = 0.31; o.add(rim);
-      const dark = new THREE.MeshStandardMaterial({ color: '#1c1c20', metalness: 0.7, roughness: 0.5 });
-      for (const [x, z] of [[-0.35, 0.3], [0.35, 0.3], [-0.35, -0.3], [0.35, -0.3]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.08, 20), dark); w.rotation.x = Math.PI / 2; w.position.set(x, -0.42, z); o.add(w); }
-      [[-0.25, 0.3, 0, 0.22, 1], [0.2, 0.34, 0.05, 0.25, 2], [0, 0.42, -0.1, 0.2, 3], [0.38, 0.3, -0.05, 0.16, 4], [-0.42, 0.28, 0.08, 0.15, 5]].forEach(([x, y, z, r, s]) => { const n = nugget(r, s); n.position.set(x, y, z); o.add(n); });
-      o.rotation.set(0.3, -0.45, 0);
-    } else if (key === 'dynamite') { // trois bâtons, une bande de papier, la mèche et son étincelle
-      const red = new THREE.MeshPhysicalMaterial({ color: '#c41e16', roughness: 0.55, clearcoat: 0.3 });
-      for (const x of [-0.2, 0, 0.2]) { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1.1, 24), red); s.position.set(x, 0, x === 0 ? 0.12 : 0); o.add(s); }
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.18, 32), new THREE.MeshStandardMaterial({ color: '#d9c9a0', roughness: 0.9 })); band.scale.set(1, 1, 0.65); o.add(band);
-      const fuse = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.55, 0.12), new THREE.Vector3(0.1, 0.75, 0.15), new THREE.Vector3(0.3, 0.78, 0.1)]), 12, 0.022, 6), new THREE.MeshStandardMaterial({ color: '#cbb88a', roughness: 0.9 }));
-      o.add(fuse);
-      const spark = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), new THREE.MeshBasicMaterial({ color: '#fff3a0' })); spark.position.set(0.3, 0.78, 0.1); o.add(spark);
-      o.rotation.set(0.2, -0.4, -0.35);
-    } else if (key === 'wild') { // lingot d'or gravé « WILD »
-      const ingot = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.7, 0.42, 4), gold); ingot.rotation.y = Math.PI / 4; ingot.scale.set(1.5, 1, 0.75); o.add(ingot);
+    if (key === 'pepite') { // casque de chantier jaune avec médaillon rouge & or du cochon devant
+      const yellow = new THREE.MeshPhysicalMaterial({ color: '#ffd018', roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.1 });
+      o.add(new THREE.Mesh(new THREE.SphereGeometry(0.56, 40, 20, 0, TAU, 0, Math.PI / 2), yellow));
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.72, 0.06, 40), yellow);
+      brim.position.set(0, 0.02, 0.08); brim.scale.set(0.95, 1, 1.15); o.add(brim);
+      const ridge = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.065, 10, 32, Math.PI), yellow);
+      ridge.rotation.y = Math.PI / 2; ridge.position.y = 0.2; o.add(ridge);
+      // écusson rond du cochon sur le devant du casque
+      const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+      g.fillStyle = '#991b1b'; g.beginPath(); g.arc(64, 64, 60, 0, TAU); g.fill();
+      g.strokeStyle = '#ffd34d'; g.lineWidth = 10; g.stroke();
+      g.fillStyle = '#ffa8c4'; g.beginPath(); g.arc(64, 68, 34, 0, TAU); g.fill();
+      g.fillStyle = '#ff6b9a'; g.beginPath(); g.ellipse(64, 76, 16, 11, 0, 0, TAU); g.fill();
+      g.fillStyle = '#2a120a'; g.beginPath(); g.arc(52, 58, 5, 0, TAU); g.arc(76, 58, 5, 0, TAU); g.fill();
+      const badge = new THREE.Mesh(new THREE.CircleGeometry(0.21, 24), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }));
+      badge.position.set(0, 0.25, 0.52); badge.rotation.x = -0.35; o.add(badge);
+      o.rotation.set(0.3, -0.32, 0); o.position.y = -0.15;
+    } else if (key === 'mineur') { // cochon en salopette bleue, chemise rouge et casquette bleue
+      pigBase();
+      const blue = new THREE.MeshPhysicalMaterial({ color: '#1d4ed8', roughness: 0.35, clearcoat: 0.9 });
+      const red = new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.6 });
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.42, 32, 16, 0, TAU, 0, Math.PI / 2), blue); dome.position.y = 0.28; o.add(dome);
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.54, 0.05, 32), blue); brim.position.set(0, 0.28, 0.14); brim.scale.set(1, 1, 1.2); o.add(brim);
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.44, 0.42, 24), blue); body.position.y = -0.45; o.add(body);
+      const shirt = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.2, 0.42), red); shirt.position.y = -0.3; o.add(shirt);
+      o.rotation.set(0.1, -0.25, 0);
+    } else if (key === 'chariot') { // cochon notable en costume violet/bleu et cravate rouge (photo 4)
+      pigBase();
+      const suit = new THREE.MeshStandardMaterial({ color: '#4338ca', roughness: 0.5 });
+      const white = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.4 });
+      const tieMat = new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.4 });
+      const hair = new THREE.MeshStandardMaterial({ color: '#451a03', roughness: 0.7 });
+      const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), hair); tuft.scale.set(1.4, 0.6, 1); tuft.position.set(0, 0.53, 0.12); o.add(tuft);
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 0.44, 24), suit); body.position.y = -0.44; o.add(body);
+      const collar = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.24, 0.36), white); collar.position.set(0, -0.35, 0.15); o.add(collar);
+      const tie = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.3, 4), tieMat); tie.position.set(0, -0.42, 0.34); tie.rotation.z = Math.PI; o.add(tie);
+      o.rotation.set(0.1, 0.2, 0);
+    } else if (key === 'lanterne') { // caisse en bois ouverte remplie d'outils (photo 4)
+      const wood = new THREE.MeshStandardMaterial({ color: '#c4813d', roughness: 0.75 });
+      const darkWood = new THREE.MeshStandardMaterial({ color: '#78441a', roughness: 0.85 });
+      const crate = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.58, 0.66), wood); crate.position.y = -0.18; o.add(crate);
+      for (const sy of [-0.34, -0.18, -0.02]) { const slat = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.04, 0.7), darkWood); slat.position.y = sy; o.add(slat); }
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.15, 12), darkWood); handle.rotation.z = Math.PI / 2; handle.position.y = 0.48; o.add(handle);
+      for (const sx of [-0.52, 0.52]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.5, 0.12), wood); post.position.set(sx, 0.25, 0); o.add(post); }
+      // scie et marteau qui dépassent
+      const saw = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.56, 0.03), chrome); saw.position.set(-0.2, 0.25, -0.05); saw.rotation.z = 0.22; o.add(saw);
+      const ham = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.12), chrome); ham.position.set(0.22, 0.34, 0.1); ham.rotation.z = -0.35; o.add(ham);
+      o.rotation.set(0.25, -0.35, 0);
+    } else if (key === 'dynamite') { // mètre ruban carré arrondi orange/jaune (photos 1 & 5)
+      const orange = new THREE.MeshPhysicalMaterial({ color: '#f97316', roughness: 0.28, clearcoat: 0.8 });
+      const rubber = new THREE.MeshStandardMaterial({ color: '#1f2937', roughness: 0.8 });
+      const yellow = new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.3 });
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.38, 28), orange);
+      body.rotation.x = Math.PI / 2; body.scale.set(1.05, 1, 1); o.add(body);
+      const side = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.42, 24), rubber); side.rotation.x = Math.PI / 2; o.add(side);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.26, 0.38), orange); base.position.y = -0.28; o.add(base);
+      const tape = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.05, 0.22), yellow); tape.position.set(0.55, -0.36, 0); o.add(tape);
+      const tip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.14, 0.24), chrome); tip.position.set(0.83, -0.38, 0); o.add(tip);
+      o.rotation.set(0.2, -0.4, 0);
+    } else if (key === 'wild') { // Grand Méchant Loup 3D + plaque WILD
+      const fur = new THREE.MeshStandardMaterial({ color: '#4b5563', roughness: 0.7 });
+      const muzzleMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.65 });
+      const eyeMat = new THREE.MeshBasicMaterial({ color: '#fde047' });
+      const dark = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.3 });
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.48, 32, 24), fur); head.scale.set(1.05, 0.95, 1); head.position.y = 0.15; o.add(head);
+      const snout = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.56, 20), muzzleMat); snout.rotation.x = Math.PI / 2; snout.position.set(0, 0.06, 0.45); o.add(snout);
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.09, 14, 12), dark); nose.position.set(0, 0.08, 0.72); o.add(nose);
+      for (const sx of [-1, 1]) {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.46, 16), fur); ear.position.set(sx * 0.32, 0.62, 0); ear.rotation.z = -sx * 0.25; o.add(ear);
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 10), eyeMat); eye.position.set(sx * 0.2, 0.24, 0.44); o.add(eye);
+      }
       const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d');
       g.fillStyle = '#000'; g.fillRect(0, 0, 256, 128); g.fillStyle = '#fff'; g.font = '400 72px Bungee, Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('WILD', 128, 70);
       const t = new THREE.CanvasTexture(c);
-      const top = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.5), new THREE.MeshPhysicalMaterial({ color: '#f2b53a', metalness: 1, roughness: 0.18, bumpMap: t, bumpScale: -6 }));
-      top.rotation.x = -Math.PI / 2; top.position.y = 0.212; o.add(top);
-      o.rotation.set(0.75, -0.35, 0);
-    } else if (key === 'roue') { // roue bonus en or et rouge laqué
-      const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
-      for (let k = 0; k < 12; k++) { g.beginPath(); g.moveTo(128, 128); g.arc(128, 128, 128, (k / 12) * TAU, ((k + 1) / 12) * TAU); g.fillStyle = k % 2 ? '#b0101e' : '#f2b53a'; g.fill(); }
-      g.fillStyle = '#1a0c04'; g.beginPath(); g.arc(128, 128, 46, 0, TAU); g.fill(); g.fillStyle = '#ffd34d'; g.font = '400 26px Bungee, Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('BONUS', 128, 130);
-      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-      const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.12, 48), [new THREE.MeshStandardMaterial({ color: '#6a3d0c', metalness: 1, roughness: 0.3 }), new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.25, clearcoat: 1 }), gold]);
-      disc.rotation.x = Math.PI / 2; o.add(disc);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.06, 12, 48), gold); o.add(ring);
-      for (let k = 0; k < 12; k++) { const a = (k / 12) * TAU, b = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), new THREE.MeshBasicMaterial({ color: '#fff3c4' })); b.position.set(Math.cos(a) * 0.66, Math.sin(a) * 0.66, 0.06); o.add(b); }
-      o.rotation.set(-0.15, 0.35, 0);
-    } else if (key === 'lanterne' && extra) {
-      const m = extra.clone(true); o.add(m);
-      const flame = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), new THREE.MeshBasicMaterial({ color: '#ffb02e' }));
-      const bb = new THREE.Box3().setFromObject(m); flame.position.set((bb.min.x + bb.max.x) / 2, bb.min.y + (bb.max.y - bb.min.y) * 0.42, (bb.min.z + bb.max.z) / 2); flame.scale.setScalar((bb.max.y - bb.min.y) * 1.4); o.add(flame);
-      o.rotation.set(0.15, -0.4, 0);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.36, 0.22), gold); bar.position.set(0, -0.4, 0.28); o.add(bar);
+      const top = new THREE.Mesh(new THREE.PlaneGeometry(1.08, 0.32), new THREE.MeshPhysicalMaterial({ color: '#f2b53a', metalness: 1, roughness: 0.18, bumpMap: t, bumpScale: -6 }));
+      top.position.set(0, -0.4, 0.395); o.add(top);
+      o.rotation.set(0.15, -0.25, 0);
+    } else if (key === 'roue') { // scie circulaire jaune & noire avec lame chromée (photo 1)
+      const blade = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.05, 48), chrome); blade.rotation.x = Math.PI / 2; o.add(blade);
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * TAU;
+        const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.22, 4), chrome);
+        tooth.position.set(Math.cos(a) * 0.64, Math.sin(a) * 0.64, 0); tooth.rotation.z = a - Math.PI / 2 - 0.35; o.add(tooth);
+      }
+      const guard = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.18, 12, 24, Math.PI * 1.1), new THREE.MeshPhysicalMaterial({ color: '#facc15', roughness: 0.25, clearcoat: 0.8 }));
+      guard.rotation.z = 0.3; guard.position.z = 0.04; o.add(guard);
+      const grip = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.22, 0.28), new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.6 }));
+      grip.position.set(-0.25, 0.48, 0.06); grip.rotation.z = 0.4; o.add(grip);
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.12, 24), new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.3 }));
+      hub.rotation.x = Math.PI / 2; o.add(hub);
+      o.rotation.set(-0.1, 0.28, 0);
     }
     return o;
   }
   // rend chaque symbole dans une cible hors écran et le recopie dans un canvas (fond transparent)
-  function renderSymbols(keys, extra) {
+  function renderSymbols(keys) {
     const rt = new THREE.WebGLRenderTarget(SYM_PX, SYM_PX, { samples: 4 }); rt.texture.colorSpace = THREE.SRGBColorSpace;
     const sc = new THREE.Scene(); sc.environment = scene.environment; sc.environmentIntensity = 1.8;
     const key = new THREE.DirectionalLight('#fff2dc', 4.2); key.position.set(-2, 3, 3); sc.add(key);
@@ -452,7 +501,7 @@ export function createCasino(stage, { onLost, onTick } = {}) {
     const buf = new Uint8Array(SYM_PX * SYM_PX * 4), out = {};
     const prevColor = renderer.getClearColor(new THREE.Color()), prevAlpha = renderer.getClearAlpha();
     for (const k of keys) {
-      const obj = symbolObject(k, extra); if (!obj.children.length) continue;
+      const obj = symbolObject(k); if (!obj.children.length) continue;
       const bb = new THREE.Box3().setFromObject(obj), size = bb.getSize(new THREE.Vector3()), mid = bb.getCenter(new THREE.Vector3());
       const holder = new THREE.Group(); holder.add(obj); obj.position.sub(mid); holder.scale.setScalar(2.15 / Math.max(size.x, size.y, size.z * 0.8)); sc.add(holder);
       renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(sc, cam);
@@ -471,11 +520,10 @@ export function createCasino(stage, { onLost, onTick } = {}) {
   }
   function makeSymbolArt() {
     if (!alive) return;
-    setSymbolArt(renderSymbols(['pepite', 'mineur', 'chariot', 'dynamite', 'wild', 'roue']));
-    model(BR + 'models/hotel/vintage_oil_lamp.glb').then((lamp) => { if (lamp && alive) setSymbolArt(renderSymbols(['lanterne'], lamp)); });
+    setSymbolArt(renderSymbols(['pepite', 'mineur', 'chariot', 'lanterne', 'dynamite', 'wild', 'roue']));
   }
 
-  // ---- les grandes bornes « Ruée vers l'or », comme les grandes machines de casino d'aujourd'hui :
+  // ---- les grandes bornes « Huff N' More Puff », comme les grandes machines de casino d'aujourd'hui :
   // une carrosserie sculptée d'une seule pièce (profil extrudé, arêtes arrondies : socle, pupitre qui avance,
   // colonne d'écran légèrement penchée, chapeau arrondi), un écran vertical concave, des LED qui courent le long
   // du profil, un fronton à ampoules, des boutons éclairés, un monnayeur, un halo de lumière au sol.
@@ -511,27 +559,39 @@ export function createCasino(stage, { onLost, onTick } = {}) {
     g.fillStyle = gr; g.fillRect(0, 0, 128, 4);
     const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.repeat.set(10, 1); return t;
   })();
-  const mineBody = std({ color: '#141218', metalness: 0.75, roughness: 0.28 });
-  const mineTrim = std({ color: '#c9973e', metalness: 1, roughness: 0.25 });
+  const mineBody = std({ color: '#111216', metalness: 0.78, roughness: 0.24 });
+  const mineTrim = std({ color: '#d8dee9', metalness: 1, roughness: 0.18 });
   const deckTex = canvasTex(512, 160, (g, w) => {
-    g.fillStyle = '#0b0a10'; g.fillRect(0, 0, w, 160);
-    g.fillStyle = '#f5c542'; g.font = '800 24px Nunito, sans-serif'; g.textAlign = 'center'; g.fillText('CHOISIS TA MISE', w / 2, 36);
+    g.fillStyle = '#0c1c0f'; g.fillRect(0, 0, w, 160);
+    g.fillStyle = '#4ade80'; g.font = '800 24px Nunito, sans-serif'; g.textAlign = 'center'; g.fillText('CHOISIS TA MISE', w / 2, 36);
     ['0,20', '0,50', '1', '2', '5'].forEach((t, k) => {
-      const x = 52 + k * 102; g.fillStyle = '#2a1a08'; g.beginPath(); g.arc(x, 100, 36, 0, TAU); g.fill();
-      g.strokeStyle = '#f5c542'; g.lineWidth = 4; g.stroke(); g.fillStyle = '#fff'; g.font = '900 22px Nunito, sans-serif'; g.fillText(t + ' €', x, 108);
+      const x = 52 + k * 102; g.fillStyle = '#14381b'; g.beginPath(); g.arc(x, 100, 36, 0, TAU); g.fill();
+      g.strokeStyle = '#4ade80'; g.lineWidth = 4; g.stroke(); g.fillStyle = '#fff'; g.font = '900 22px Nunito, sans-serif'; g.fillText(t + ' €', x, 108);
     });
   });
-  const panelTex = canvasTex(512, 384, (g, w, h) => { // façade du socle : plaque dorée, grilles des haut-parleurs
-    g.fillStyle = '#121016'; g.fillRect(0, 0, w, h);
-    for (const cx of [110, 402]) { g.fillStyle = '#060508'; g.beginPath(); g.arc(cx, 150, 70, 0, TAU); g.fill(); g.fillStyle = '#2a2830'; for (let y = -60; y <= 60; y += 12) for (let x = -60; x <= 60; x += 12) if (x * x + y * y < 3400) { g.beginPath(); g.arc(cx + x, 150 + y, 3, 0, TAU); g.fill(); } }
-    g.fillStyle = '#c9973e'; g.fillRect(150, 300, 212, 46); g.fillStyle = '#1a1206'; g.font = '400 30px Bungee, Impact, sans-serif'; g.textAlign = 'center'; g.fillText('ARCADIA', w / 2, 334);
+  const panelTex = canvasTex(512, 384, (g, w, h) => { // façade du socle noir laqué, grille et plaque
+    g.fillStyle = '#0e0f14'; g.fillRect(0, 0, w, h);
+    for (const cx of [110, 402]) { g.fillStyle = '#050608'; g.beginPath(); g.arc(cx, 150, 70, 0, TAU); g.fill(); g.fillStyle = '#252834'; for (let y = -60; y <= 60; y += 12) for (let x = -60; x <= 60; x += 12) if (x * x + y * y < 3400) { g.beginPath(); g.arc(cx + x, 150 + y, 3, 0, TAU); g.fill(); } }
+    g.fillStyle = '#d8dee9'; g.fillRect(150, 300, 212, 46); g.fillStyle = '#0e0f14'; g.font = '400 28px Bungee, Impact, sans-serif'; g.textAlign = 'center'; g.fillText('ARCADIA', w / 2, 334);
   });
-  const topTex = canvasTex(512, 160, (g, w, h) => {
-    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#3d2410'); gr.addColorStop(1, '#140804'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '400 56px Bungee, Impact, sans-serif';
-    g.lineWidth = 8; g.strokeStyle = '#2a1400'; g.strokeText("RUÉE VERS L'OR", w / 2, h / 2 + 4);
-    const tg = g.createLinearGradient(0, 40, 0, 120); tg.addColorStop(0, '#fff3b0'); tg.addColorStop(0.5, '#f5c542'); tg.addColorStop(1, '#a8650e');
-    g.fillStyle = tg; g.fillText("RUÉE VERS L'OR", w / 2, h / 2 + 4);
+  const topTex = canvasTex(512, 160, (g, w, h) => { // fronton ciel bleu et nuages avec le vrai logo HUFF N' MORE PUFF
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#1874dc'); gr.addColorStop(0.7, '#76ccff'); gr.addColorStop(1, '#d8f4ff');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(255,255,255,.92)';
+    for (const [cx, cy, r] of [[40, 128, 42], [95, 134, 46], [420, 130, 45], [472, 124, 40], [180, 32, 24], [340, 28, 22]]) { g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.fill(); }
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    // HUFF (jaune bloc) + N'
+    g.font = '400 54px Bungee, Impact, sans-serif'; g.lineWidth = 10; g.strokeStyle = '#180c04'; g.strokeText('HUFF', 165, 50);
+    const yg = g.createLinearGradient(0, 20, 0, 80); yg.addColorStop(0, '#fff799'); yg.addColorStop(0.5, '#facc15'); yg.addColorStop(1, '#ca8a04');
+    g.fillStyle = yg; g.fillText('HUFF', 165, 50);
+    g.font = '400 24px Bungee, Impact, sans-serif'; g.lineWidth = 6; g.strokeText("N'", 272, 54); g.fillStyle = '#fff'; g.fillText("N'", 272, 54);
+    // MORE (rouge vif)
+    g.font = '400 32px Bungee, Impact, sans-serif'; g.lineWidth = 8; g.strokeText('MORE', 155, 112);
+    g.fillStyle = '#ef4444'; g.fillText('MORE', 155, 112);
+    // PUFF (bleu glacier nuage)
+    g.font = '400 56px Bungee, Impact, sans-serif'; g.lineWidth = 10; g.strokeStyle = '#1e3a8a'; g.strokeText('PUFF', 345, 102);
+    const pg = g.createLinearGradient(0, 72, 0, 132); pg.addColorStop(0, '#ffffff'); pg.addColorStop(0.55, '#bae6fd'); pg.addColorStop(1, '#38bdf8');
+    g.fillStyle = pg; g.fillText('PUFF', 345, 102);
   });
   const glowTex = (() => { // halo de lumière posé au sol devant la borne
     const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
@@ -633,7 +693,7 @@ export function createCasino(stage, { onLost, onTick } = {}) {
       b.scr.paint(); b.tex.needsUpdate = true;
       solid(x, z, 0.5, 0.42);
       stools.push([x, 0, z + 1.0, 0, 0.85]);
-      spot({ id, kind: 'slots', machine: 'mine', title: `Ruée vers l'or n° ${MINE_SEATS.indexOf(i) + 1}`, x, z, reach: 1.9, stand: { x, z: z + 1.4, yaw: 0 }, ready: true, tp: i === MINE_SEATS[0] });
+      spot({ id, kind: 'slots', machine: 'mine', title: `Huff N' More Puff n° ${MINE_SEATS.indexOf(i) + 1}`, x, z, reach: 1.9, stand: { x, z: z + 1.4, yaw: 0 }, ready: true, tp: i === MINE_SEATS[0] });
       continue;
     }
     const cab = machineMats[(i + Math.floor(i / 6)) % machineMats.length];
@@ -738,12 +798,12 @@ export function createCasino(stage, { onLost, onTick } = {}) {
       const party = now < m.party, busy = m.mine.busy, flash = now < m.flash;
       m.led.map.offset.x -= dt * (party ? 3.2 : busy ? 1.4 : 0.25);
       if (party) m.led.color.setHSL((now / 900) % 1, 1, 0.55);
-      else { const k = flash ? 0.9 : busy ? 0.72 : 0.48 + 0.1 * Math.sin(now / 900 + m.x); m.led.color.setRGB(k, 0.66 * k, 0.16 * k); }
-      m.glow.material.color.copy(m.led.color); m.glow.material.opacity = party ? 0.6 : busy ? 0.45 : 0.3;
+      else { const k = flash ? 1.0 : busy ? 0.85 : 0.62 + 0.14 * Math.sin(now / 900 + m.x); m.led.color.setRGB(0.14 * k, k, 0.32 * k); }
+      m.glow.material.color.copy(m.led.color); m.glow.material.opacity = party ? 0.6 : busy ? 0.45 : 0.34;
       const blink = Math.floor(now / (party ? 110 : busy ? 260 : 700)) % 2;
       m.bulbs[0].visible = !!blink; m.bulbs[1].visible = !blink;
-      const pulse = busy ? 0.4 : 0.6 + 0.4 * Math.abs(Math.sin(now / 500));
-      m.spinBtn.material.color.setRGB(pulse, 0.62 * pulse, 0.1 * pulse);
+      const pulse = busy ? 0.45 : 0.65 + 0.35 * Math.abs(Math.sin(now / 500));
+      m.spinBtn.material.color.setRGB(0.16 * pulse, pulse, 0.36 * pulse);
       m.btnMats.forEach((b, k) => { if (party) b.color.setHSL(((now / 300) + k / 4) % 1, 1, 0.55); else b.color.set(b.userData.base); });
     }
     stepCoins(dt);

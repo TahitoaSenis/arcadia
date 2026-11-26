@@ -37,6 +37,11 @@ export class Sfx {
     if (!this.ctx) return;
     switch (name) {
       case 'tease': for (let i = 0; i < 10; i++) this.tone(300 + i * 60, 0.14, { type: 'triangle', vol: 0.05, at: i * 0.13 }); break; // suspense : ça monte
+      case 'huff': // souffle du Grand Méchant Loup sur les maisons
+        this.tone(110, 0.75, { type: 'sawtooth', vol: 0.07, slide: 0.45 });
+        this.noise(0.85, { vol: 0.22, hp: 500 });
+        this.noise(0.55, { vol: 0.16, at: 0.2, hp: 900 });
+        break;
       case 'bigwin': // fanfare et pluie de pièces
         [523, 659, 784, 1046, 784, 1046, 1318].forEach((f, i) => this.tone(f, 0.3, { type: 'square', vol: 0.06, at: i * 0.14 }));
         for (let i = 0; i < 30; i++) this.tone(1800 + ((i * 337) % 900), 0.06, { type: 'triangle', vol: 0.04, at: 0.9 + i * 0.09 });

@@ -12,13 +12,13 @@ export const BETS = [20, 50, 100, 200, 500]; // 0,20 € à 5 € par lancer
 export const LINES = makeLines(50);
 export const JACKPOTS = { mini: 10, minor: 25, major: 100, grand: 1000 }; // × la mise
 export const JP_NAME = { mini: 'MINI', minor: 'MINOR', major: 'MAJOR', grand: 'GRAND' };
-export const LEVELS = ['Pépite', 'Lingot', 'Coffre', 'Filon'];
+export const LEVELS = ['Paille', 'Bois', 'Brique', 'Manoir'];
 const LEVEL_MULT = [1, 2, 5, 15];           // valeur d'une case selon son cran
 const JP_UP = { mini: 'minor', minor: 'major', major: 'major' };
 
 export const SYMBOLS = {
-  mineur: 'Mineur', chariot: 'Chariot', lanterne: 'Lanterne', dynamite: 'Dynamite',
-  A: 'As', K: 'Roi', Q: 'Dame', J: 'Valet', wild: 'Joker', roue: 'Roue', pepite: 'Pépite',
+  mineur: 'Cochon bâtisseur', chariot: 'Cochon notable', lanterne: 'Caisse à outils', dynamite: 'Mètre ruban',
+  A: 'As', K: 'Roi', Q: 'Dame', J: 'Valet', wild: 'Grand Loup', roue: 'Scie circulaire', pepite: 'Casque de chantier',
 };
 // multiplicateurs de la mise par ligne (mise / 50) pour 3, 4 et 5 symboles alignés
 export const PAYS = {
@@ -49,7 +49,7 @@ export const REELS = [
   stacked({ ...base, wild: 1, roue: 2 }, PILES),
   stacked({ ...base, wild: 1 }, PILES),
 ];
-export const MACHINE = { id: 'mine', name: 'Ruée vers l\'or', rows: 3, reels: REELS, lines: LINES, pays: PAYS };
+export const MACHINE = { id: 'mine', name: "Huff N' More Puff", rows: 3, reels: REELS, lines: LINES, pays: PAYS };
 
 // valeur d'une pépite tirée (× la mise), ou un jackpot
 const PEPITE_TABLE = [[1, 30], [2, 24], [3, 16], [5, 12], [8, 7], [10, 5], ['mini', 4], ['minor', 2]];

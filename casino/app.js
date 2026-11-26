@@ -70,7 +70,7 @@ const SETTINGS = {
     ['Courir', '<kbd>Maj</kbd>'],
     ['Regarder', 'souris (clic)'],
     ['Jouer, tourner la roue', '<kbd>E</kbd> ou clic'],
-    ['Lancer · mise · lignes', '<kbd>Espace</kbd> · <kbd>←</kbd><kbd>→</kbd> · <kbd>↑</kbd><kbd>↓</kbd>'],
+    ['Lancer · auto · mise · lignes', '<kbd>Espace</kbd> · <kbd>A</kbd> · <kbd>←</kbd><kbd>→</kbd> · <kbd>↑</kbd><kbd>↓</kbd>'],
     ['Roulette : rouge, noir, pair, impair, manque, passe', '<kbd>R</kbd> <kbd>N</kbd> <kbd>P</kbd> <kbd>I</kbd> <kbd>M</kbd> <kbd>S</kbd>'],
     ['Roulette : plein · jeton · annuler', 'chiffres puis <kbd>Entrée</kbd> · <kbd>←</kbd><kbd>→</kbd> · <kbd>⌫</kbd>'],
     ['Se lever', '<kbd>Échap</kbd>'],
@@ -82,7 +82,7 @@ const SETTINGS = {
     ['Lever, baisser la tête', '<kbd>↑</kbd><kbd>↓</kbd>'],
     ['Courir', '<kbd>Maj</kbd>'],
     ['Jouer, tourner la roue', '<kbd>E</kbd> ou <kbd>Entrée</kbd>'],
-    ['Lancer · mise · lignes', '<kbd>Espace</kbd> · <kbd>←</kbd><kbd>→</kbd> · <kbd>↑</kbd><kbd>↓</kbd>'],
+    ['Lancer · auto · mise · lignes', '<kbd>Espace</kbd> · <kbd>A</kbd> · <kbd>←</kbd><kbd>→</kbd> · <kbd>↑</kbd><kbd>↓</kbd>'],
     ['Roulette : rouge, noir, pair, impair, manque, passe', '<kbd>R</kbd> <kbd>N</kbd> <kbd>P</kbd> <kbd>I</kbd> <kbd>M</kbd> <kbd>S</kbd>'],
     ['Roulette : plein · jeton · annuler', 'chiffres puis <kbd>Entrée</kbd> · <kbd>←</kbd><kbd>→</kbd> · <kbd>⌫</kbd>'],
     ['Se lever', '<kbd>Échap</kbd>'],
@@ -187,7 +187,7 @@ function openSlots(s) {
 
 // la grande borne « Ruée vers l'or » : le lancer entier (bonus compris) sort d'une graine tirée au hasard ;
 // le salon reçoit la mise et la graine, et rejoue exactement le même lancer sur l'écran de la borne
-const MINE_SFX = { win: 'win', big: 'big', feature: 'chime', peg: 'peg', land: 'coin', up: 'win', empty: 'tick', tease: 'tease', bigwin: 'bigwin' };
+const MINE_SFX = { win: 'win', big: 'big', feature: 'chime', peg: 'peg', land: 'coin', up: 'win', empty: 'tick', tease: 'tease', bigwin: 'bigwin', huff: 'huff' };
 function openMine(s, root) {
   S.ui = mountMine(root, {
     title: s.title, sfx, bet: S.lastMineBet,
@@ -210,7 +210,7 @@ function openMine(s, root) {
   });
   S.ui.onEnd((res) => {
     S.disp = S.wallet.capital; S.dirty = true;
-    if (res.total >= res.bet * 20) hud.toast(`🎉 Ruée vers l'or : <b>${E.fmt(res.total)}</b> !`, 4);
+    if (res.total >= res.bet * 20) hud.toast(`🎉 Huff N' More Puff : <b>${E.fmt(res.total)}</b> !`, 4);
     if (E.isBroke(S.wallet)) setTimeout(() => { if (S.mode === 'slots' && !S.ui.busy) showBroke(); }, 1400);
   });
 }

@@ -11,7 +11,7 @@ const icon = (k) => (k === 'bar' ? 'BAR' : k === 'seven' ? '7' : SYMBOLS[k].icon
 export function mountSlots(root, { machine, title, sfx, capital, onSpin, onClose, lines: lines0, coin: coin0 }) {
   let lines = machine.lineOptions.includes(lines0) ? lines0 : machine.lineOptions[0];
   let coin = machine.coins.includes(coin0) ? coin0 : machine.coins[0];
-  let busy = false, onSpinEnd = null;
+  let busy = false, auto = false, autoTimer = 0, onSpinEnd = null;
   const order = ['wild', 'seven', 'bar', 'bell', 'lemon', 'cherry'];
   const payRows = order.map((k) => `<tr><td><span class="mini s-${k}">${icon(k)}</span></td>${machine.pays[k].map((x) => `<td>× ${x}</td>`).join('')}</tr>`).join('');
   const pct = (x) => (x * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
@@ -34,12 +34,15 @@ export function mountSlots(root, { machine, title, sfx, capital, onSpin, onClose
       <div class="ctl-group"><span>Mise par ligne <small>← →</small></span>
         <div class="bets" role="radiogroup" aria-label="Mise par ligne">${machine.coins.map((c) => `<button role="radio" data-coin="${c}">${fmt(c)}</button>`).join('')}</div></div>
       <div class="ctl-total"><span>Mise totale</span><b data-total></b></div>
-      <button class="spin" data-spin>LANCER <small>Espace</small></button>
+      <div class="spin-wrap">
+        <button class="auto" data-auto aria-pressed="false">AUTO <small>A</small></button>
+        <button class="spin" data-spin>LANCER <small>Espace</small></button>
+      </div>
     </div>
   </div>`;
 
   const $ = (s) => root.querySelector(s);
-  const msg = $('.slot-msg'), spinBtn = $('[data-spin]'), pay = $('.paytable');
+  const msg = $('.slot-msg'), spinBtn = $('[data-spin]'), autoBtn = $('[data-auto]'), pay = $('.paytable');
 
   function refresh() {
     const cap = capital();
@@ -50,15 +53,26 @@ export function mountSlots(root, { machine, title, sfx, capital, onSpin, onClose
     $('[data-total]').classList.toggle('neg', tot > cap);
     $('[data-hit]').textContent = `Avec ${lines} lignes, un lancer sur ${(1 / hitRate(machine, lines)).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} rapporte quelque chose.`;
     spinBtn.disabled = busy || tot > cap;
+    autoBtn.setAttribute('aria-pressed', String(auto));
+    autoBtn.innerHTML = `${auto ? 'STOP' : 'AUTO'} <small>A</small>`;
+    autoBtn.disabled = !auto && tot > cap;
   }
   function setLines(v) { if (busy || !machine.lineOptions.includes(v)) return; lines = v; sfx.play('ui'); refresh(); }
   function setCoin(v) { if (busy || !machine.coins.includes(v)) return; coin = v; sfx.play('ui'); refresh(); }
+  function toggleAuto() {
+    if (!auto && totalBet(lines, coin) > capital()) { sfx.play('deny'); return; }
+    auto = !auto; sfx.play('ui');
+    if (!auto) clearTimeout(autoTimer);
+    refresh();
+    if (auto && !busy) spin();
+  }
 
   function spin() {
     if (busy) return;
-    if (totalBet(lines, coin) > capital()) { sfx.play('deny'); msg.textContent = 'Pas assez pour cette mise : baisse les lignes ou la mise par ligne.'; return; }
+    clearTimeout(autoTimer);
+    if (totalBet(lines, coin) > capital()) { auto = false; refresh(); sfx.play('deny'); msg.textContent = 'Pas assez pour cette mise : baisse les lignes ou la mise par ligne.'; return; }
     const res = onSpin({ lines, coin });
-    if (!res) { sfx.play('deny'); return; }
+    if (!res) { auto = false; refresh(); sfx.play('deny'); return; }
     busy = true; refresh();
     root.classList.remove('won', 'bigwon');
     msg.textContent = 'Ça tourne…';
@@ -75,8 +89,10 @@ export function mountSlots(root, { machine, title, sfx, capital, onSpin, onClose
         + ` <small>· meilleure : ${best.count} × <span class="mini s-${best.sym}">${icon(best.sym)}</span> ligne ${best.line + 1}</small>`;
       sfx.play(big ? 'big' : res.total > res.bet ? 'win' : 'coin');
     } else msg.textContent = 'Perdu… on retente ?';
+    if (auto && totalBet(lines, coin) > capital()) auto = false;
     refresh();
     onSpinEnd && onSpinEnd(res);
+    if (auto) autoTimer = setTimeout(() => { if (auto && !busy) spin(); }, res.total > 0 ? 750 : 400);
   }
 
   root.addEventListener('click', (e) => {
@@ -84,6 +100,7 @@ export function mountSlots(root, { machine, title, sfx, capital, onSpin, onClose
     if (b.dataset.lines) setLines(+b.dataset.lines);
     else if (b.dataset.coin) setCoin(+b.dataset.coin);
     else if (b.hasAttribute('data-spin')) spin();
+    else if (b.hasAttribute('data-auto')) toggleAuto();
     else if (b.hasAttribute('data-pay')) { pay.hidden = !pay.hidden; sfx.play('ui'); }
     else if (b.hasAttribute('data-close')) onClose();
   });
@@ -98,6 +115,7 @@ export function mountSlots(root, { machine, title, sfx, capital, onSpin, onClose
     finish,
     key(code) {
       if (code === 'Space' || code === 'Enter') { spin(); return true; }
+      if (code === 'KeyA') { toggleAuto(); return true; }
       if (code === 'ArrowRight') { setCoin(stepIn(machine.coins, coin, 1)); return true; }
       if (code === 'ArrowLeft') { setCoin(stepIn(machine.coins, coin, -1)); return true; }
       if (code === 'ArrowUp') { setLines(stepIn(machine.lineOptions, lines, 1)); return true; }
@@ -106,6 +124,6 @@ export function mountSlots(root, { machine, title, sfx, capital, onSpin, onClose
       return false;
     },
     refresh,
-    dispose() { root.innerHTML = ''; root.classList.remove('won', 'bigwon'); },
+    dispose() { clearTimeout(autoTimer); auto = false; root.innerHTML = ''; root.classList.remove('won', 'bigwon'); },
   };
 }

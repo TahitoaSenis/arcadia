@@ -1,5 +1,12 @@
 # Journal des versions — Arcadia
 
+## 5.165 — 26 novembre 2026
+- **Arcadia Casino** — Les trois grandes bornes adoptent le style **Huff N' More Puff** (mêmes règles) et toutes les machines à sous gagnent le mode **Auto**.
+  - Bornes noires à néons vert émeraude, fronton **Huff N' More Puff**, rouleaux vert prairie bordés d'herbe, bandeaux `SUPER` / `GRAND` / `MAJOR` / `MINOR` / `MINI` et nouveaux symboles 3D (Grand Loup WILD, cochons bâtisseur et notable, caisse en bois, mètre ruban, scie circulaire, casques jaunes).
+  - Double roue concentrique fidèle à l'originale : l'anneau intérieur s'arrête sur un lot ou sur `UPGRADE` pour lancer le grand anneau extérieur (`SUPER JACKPOT`, `SUPER MEGA HAT`, `SUPER BUZZ SAW`, `MAJOR JACKPOT`, `SUPER MANSIONS`).
+  - Pendant le bonus des maisons, chaque casque construit une maison qui monte en Paille, Bois (porte bleue), Brique puis Grand Manoir, avant que le Loup ne souffle dessus à la fin pour révéler les gains.
+  - Bouton **AUTO** (touche <kbd>A</kbd>) sur toutes les machines à sous (Fruit Royal et Huff N' More Puff) pour enchaîner les lancers automatiquement.
+
 ## 5.164 — 26 novembre 2026
 - **Arcadia Casino** — Trois grandes bornes « Ruée vers l'or » remplacent trois Fruit Royal, au bout de l'allée des machines.
   - De vraies grandes bornes : une carrosserie sculptée, un grand écran vertical et incurvé, des LED qui courent le long de la borne, un fronton à ampoules qui clignotent, des boutons éclairés et un halo de lumière au sol. Mise de 0,20 € à 5 € par lancer, 50 lignes.
